@@ -120,18 +120,22 @@ Set Hearthstone to **16:9 windowed mode** (for example `1280×720` or `1920×108
    ```bash
    onyx deck
    ```
+
 4. Generate a calibration overlay (for first-time use, verify that the ROI boxes align with the buttons, hand, and mana):
    ```bash
    onyx calibrate -o debug_captures/calibration.png
    ```
+
 5. **Dry-run mode (does not move the mouse)**:
    ```bash
    onyx run --dry-run -v
    ```
+
 6. **Run automatically**:
    ```bash
    onyx run
    ```
+
    - Limit the number of matches: `onyx run --max-games 10`
    - Disable automatic requeue: `onyx run --no-requeue`
    - Use a custom config file: `onyx -c config/local_config.yaml run`
@@ -276,18 +280,22 @@ scripts\setup_windows.bat
    ```bash
    onyx deck
    ```
+
 4. 生成校准叠图（建议第一次使用时先检查 ROI 框是否对准按钮、手牌与法力）：
    ```bash
    onyx calibrate -o debug_captures/calibration.png
    ```
+
 5. **试运行模式（Dry Run，不实际移动鼠标）**：
    ```bash
    onyx run --dry-run -v
    ```
+
 6. **正式自动执行**：
    ```bash
    onyx run
    ```
+
    - 限制游玩局数：`onyx run --max-games 10`
    - 关闭自动重排下一局：`onyx run --no-requeue`
    - 使用自定义配置文件：`onyx -c config/local_config.yaml run`
@@ -432,18 +440,22 @@ scripts\setup_windows.bat
    ```bash
    onyx deck
    ```
+
 4. 產生校準疊圖（建議第一次使用先檢查 ROI 框是否對準按鈕、手牌與法力）：
    ```bash
    onyx calibrate -o debug_captures/calibration.png
    ```
+
 5. **試跑模式（Dry Run，不實際移動滑鼠）**：
    ```bash
    onyx run --dry-run -v
    ```
+
 6. **正式自動執行**：
    ```bash
    onyx run
    ```
+
    - 限制遊玩局數：`onyx run --max-games 10`
    - 關閉自動重排下一局：`onyx run --no-requeue`
    - 使用自訂設定檔：`onyx -c config/local_config.yaml run`

@@ -334,7 +334,7 @@ GNU General Public License v3.0
 
 # Onyx — Hearthstone Shadow Priest OCR Assistant
 
-跨平台（**Windows & macOS**）的《爐石戰記》（Hearthstone）**暗影牧（Shadow Priest）** OCR 識別與自動對戰輔助工具。
+跨平台（**Windows & macOS**）的《爐石戰記》**暗影牧（Shadow Priest）** OCR 識別與自動對戰輔助工具。
 
 > [!IMPORTANT]
 > **務必將暗影牧（Shadow Priest）卡組放在第 1 個卡組位置（選牌介面左上角第一位）！**
@@ -342,7 +342,7 @@ GNU General Public License v3.0
 > 每局遊戲結束（勝利 / 戰敗）後，Onyx 會自動關閉結算畫面、返回選牌介面，並**固定選擇第 1 個卡組（Slot #1）點擊「開始」進行下一局**。
 
 > [!WARNING]
-> 自動化操作遊戲可能違反 Blizzard（暴雪）《爐石戰記》服務條款並有帳號停權風險。本專案僅供電腦視覺（OCR）、自動化測試與遊戲 AI 決策研究交流使用，請自行承擔使用風險。
+> 自動化操作遊戲可能違反暴雪《爐石戰記》服務條款並有帳號停權風險。本專案僅供電腦視覺（OCR）、自動化測試與遊戲 AI 決策研究交流使用，請自行承擔使用風險。
 
 ---
 

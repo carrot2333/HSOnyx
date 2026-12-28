@@ -1,9 +1,9 @@
 """Tests for Shadow Priest AI: location dragging, lethal math, smart trades vs face, and mulligan."""
 
-from onyx.deck import CardDatabase
-from onyx.models import ActionType, BoardMinion, GamePhase, GameState, HandCard, HeroState
-from onyx.strategy.evaluator import BoardEvaluator
-from onyx.strategy.shadow_priest import ShadowPriestAI
+from hsonyx.deck import CardDatabase
+from hsonyx.models import ActionType, BoardMinion, GamePhase, GameState, HandCard, HeroState
+from hsonyx.strategy.evaluator import BoardEvaluator
+from hsonyx.strategy.shadow_priest import ShadowPriestAI
 
 DB = CardDatabase()
 

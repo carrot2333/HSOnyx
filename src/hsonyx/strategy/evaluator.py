@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from onyx.config import StrategyConfig
-from onyx.models import BoardMinion, GameState, HandCard
+from hsonyx.config import StrategyConfig
+from hsonyx.models import BoardMinion, GameState, HandCard
 
 
 @dataclass

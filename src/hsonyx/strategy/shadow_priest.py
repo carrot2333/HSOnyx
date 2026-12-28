@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import logging
 
-from onyx.config import StrategyConfig
-from onyx.models import Action, ActionType, BoardMinion, CardType, GamePhase, GameState, HandCard
-from onyx.strategy.evaluator import BoardEvaluator
-from onyx.vision.layout import HearthstoneLayout
+from hsonyx.config import StrategyConfig
+from hsonyx.models import Action, ActionType, BoardMinion, CardType, GamePhase, GameState, HandCard
+from hsonyx.strategy.evaluator import BoardEvaluator
+from hsonyx.vision.layout import HearthstoneLayout
 
 logger = logging.getLogger(__name__)
 

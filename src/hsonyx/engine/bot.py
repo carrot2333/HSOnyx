@@ -1,4 +1,4 @@
-"""Main automation loop and state machine for Onyx."""
+"""Main automation loop and state machine for HsOnyx."""
 
 from __future__ import annotations
 
@@ -7,26 +7,26 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from onyx.config import OnyxConfig
-from onyx.control.input_controller import InputController
-from onyx.control.window import focus_hearthstone_window
-from onyx.deck import CardDatabase
-from onyx.models import Action, ActionType, GamePhase, GameState
-from onyx.ocr.engine import OCREngine, create_ocr_engine
-from onyx.strategy.shadow_priest import ShadowPriestAI
-from onyx.vision.capture import ScreenCapturer
-from onyx.vision.layout import HearthstoneLayout
-from onyx.vision.state_reader import StateReader
+from hsonyx.config import HsOnyxConfig
+from hsonyx.control.input_controller import InputController
+from hsonyx.control.window import focus_hearthstone_window
+from hsonyx.deck import CardDatabase
+from hsonyx.models import Action, ActionType, GamePhase, GameState
+from hsonyx.ocr.engine import OCREngine, create_ocr_engine
+from hsonyx.strategy.shadow_priest import ShadowPriestAI
+from hsonyx.vision.capture import ScreenCapturer
+from hsonyx.vision.layout import HearthstoneLayout
+from hsonyx.vision.state_reader import StateReader
 
 logger = logging.getLogger(__name__)
 
 
-class OnyxBot:
+class HsOnyxBot:
     """Runs the continuous Hearthstone Shadow Priest OCR -> Decide -> Act -> Requeue loop."""
 
     def __init__(
         self,
-        config: OnyxConfig,
+        config: HsOnyxConfig,
         capturer: ScreenCapturer | None = None,
         ocr: OCREngine | None = None,
         controller: InputController | None = None,
@@ -182,7 +182,7 @@ class OnyxBot:
 
     def run(self) -> None:
         """Start the main automation loop until interrupted or max_games is reached."""
-        logger.info("Starting Onyx Shadow Priest Assistant (Deck Slot #%d)...", self.cfg.deck.slot_index)
+        logger.info("Starting HsOnyx Shadow Priest Assistant (Deck Slot #%d)...", self.cfg.deck.slot_index)
         logger.info("IMPORTANT: Make sure Shadow Priest is in the FIRST deck slot (#1, top-left)!")
         if not self.cfg.control.dry_run:
             focus_hearthstone_window(self.cfg.control.window_title)
@@ -200,7 +200,7 @@ class OnyxBot:
         except KeyboardInterrupt:
             logger.info("Stopped by user (Ctrl+C).")
         except Exception as exc:
-            logger.exception("Fatal error in Onyx loop: %s", exc)
+            logger.exception("Fatal error in HsOnyx loop: %s", exc)
             raise
 
     def _dump_debug(self, frame, label: str) -> None:

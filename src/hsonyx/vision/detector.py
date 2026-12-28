@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from onyx.models import GamePhase
-from onyx.ocr.engine import OCREngine
-from onyx.vision.layout import HearthstoneLayout
+from hsonyx.models import GamePhase
+from hsonyx.ocr.engine import OCREngine
+from hsonyx.vision.layout import HearthstoneLayout
 
 try:
     import cv2

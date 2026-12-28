@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from onyx.models import CardEffect
+from hsonyx.models import CardEffect
 
 
 def parse_card_effect(text: str) -> CardEffect:

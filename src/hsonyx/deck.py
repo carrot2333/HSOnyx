@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Iterable
 
-from onyx.models import CardEffect, CardInfo, CardType, SpellSchool
+from hsonyx.models import CardEffect, CardInfo, CardType, SpellSchool
 
 try:
     from rapidfuzz import fuzz

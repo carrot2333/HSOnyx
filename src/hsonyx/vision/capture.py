@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from onyx.control.window import WindowBounds, find_hearthstone_window
+from hsonyx.control.window import WindowBounds, find_hearthstone_window
 
 logger = logging.getLogger(__name__)
 

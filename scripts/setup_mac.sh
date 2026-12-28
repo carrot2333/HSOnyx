@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== HsOnyx macOS Setup ==="
+echo "=== HSOnyx macOS Setup ==="
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip

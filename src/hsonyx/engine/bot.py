@@ -1,4 +1,4 @@
-"""Main automation loop and state machine for HsOnyx."""
+"""Main automation loop and state machine for HSOnyx."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from hsonyx.config import HsOnyxConfig
+from hsonyx.config import HSOnyxConfig
 from hsonyx.control.input_controller import InputController
 from hsonyx.control.window import focus_hearthstone_window
 from hsonyx.deck import CardDatabase
@@ -21,12 +21,12 @@ from hsonyx.vision.state_reader import StateReader
 logger = logging.getLogger(__name__)
 
 
-class HsOnyxBot:
+class HSOnyxBot:
     """Runs the continuous Hearthstone Shadow Priest OCR -> Decide -> Act -> Requeue loop."""
 
     def __init__(
         self,
-        config: HsOnyxConfig,
+        config: HSOnyxConfig,
         capturer: ScreenCapturer | None = None,
         ocr: OCREngine | None = None,
         controller: InputController | None = None,
@@ -182,7 +182,7 @@ class HsOnyxBot:
 
     def run(self) -> None:
         """Start the main automation loop until interrupted or max_games is reached."""
-        logger.info("Starting HsOnyx Shadow Priest Assistant (Deck Slot #%d)...", self.cfg.deck.slot_index)
+        logger.info("Starting HSOnyx Shadow Priest Assistant (Deck Slot #%d)...", self.cfg.deck.slot_index)
         logger.info("IMPORTANT: Make sure Shadow Priest is in the FIRST deck slot (#1, top-left)!")
         if not self.cfg.control.dry_run:
             focus_hearthstone_window(self.cfg.control.window_title)
@@ -200,7 +200,7 @@ class HsOnyxBot:
         except KeyboardInterrupt:
             logger.info("Stopped by user (Ctrl+C).")
         except Exception as exc:
-            logger.exception("Fatal error in HsOnyx loop: %s", exc)
+            logger.exception("Fatal error in HSOnyx loop: %s", exc)
             raise
 
     def _dump_debug(self, frame, label: str) -> None:

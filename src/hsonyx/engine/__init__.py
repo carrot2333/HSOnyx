@@ -1,5 +1,5 @@
 """Automation engine and state machine."""
 
-from hsonyx.engine.bot import HsOnyxBot
+from hsonyx.engine.bot import HSOnyxBot
 
-__all__ = ["HsOnyxBot"]
+__all__ = ["HSOnyxBot"]

@@ -1,6 +1,6 @@
 <div align="center">
 
-# HsOnyx
+# HSOnyx
 
 | English | 简体中文 | 繁體中文 |
 |:---:|:---:|:---:|
@@ -12,14 +12,14 @@
 
 ## English
 
-# HsOnyx — Hearthstone Shadow Priest OCR Assistant
+# HSOnyx — Hearthstone Shadow Priest OCR Assistant
 
 Cross-platform (**Windows & macOS**) Hearthstone **Shadow Priest** OCR identification and automatic play assistance tool.
 
 > [!IMPORTANT]
 > **You MUST place your Shadow Priest deck in the 1st deck slot (the top-left first position on the deck selection screen)!**
 >
-> After each match (victory / defeat), HsOnyx will automatically close the result screen, return to the deck selection screen, and **always select the 1st deck slot (Slot #1) and click Play to start the next match**.
+> After each match (victory / defeat), HSOnyx will automatically close the result screen, return to the deck selection screen, and **always select the 1st deck slot (Slot #1) and click Play to start the next match**.
 
 > [!WARNING]
 > Automating game actions may violate Blizzard's Hearthstone Terms of Service and may carry an account suspension risk. This project is for computer vision (OCR), automation testing, and game AI decision research and communication only. Use it at your own risk.
@@ -87,8 +87,8 @@ AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 ### 1. macOS
 
 ```bash
-git clone https://github.com/carrot2333/HsOnyx.git
-cd HsOnyx
+git clone https://github.com/carrot2333/HSOnyx.git
+cd HSOnyx
 chmod +x scripts/setup_mac.sh
 ./scripts/setup_mac.sh
 ```
@@ -101,8 +101,8 @@ chmod +x scripts/setup_mac.sh
 ### 2. Windows
 
 ```bat
-git clone https://github.com/carrot2333/HsOnyx.git
-cd HsOnyx
+git clone https://github.com/carrot2333/HSOnyx.git
+cd HSOnyx
 scripts\setup_windows.bat
 ```
 
@@ -172,14 +172,14 @@ GNU General Public License v3.0
 
 ## 简体中文
 
-# HsOnyx — 炉石传说暗影牧 OCR 助手
+# HSOnyx — 炉石传说暗影牧 OCR 助手
 
 跨平台（**Windows & macOS**）的《炉石传说》**暗影牧（Shadow Priest）** OCR识别与自动对战辅助工具。
 
 > [!IMPORTANT]
 > **务必将暗影牧（Shadow Priest）套牌放在第 1 个卡组位置（选牌界面左上角第一位）！**
 >
-> 每局游戏结束（胜利 / 战败）后，HsOnyx 会自动关闭结算画面、返回选牌界面，并**固定选择第 1 个卡组（Slot #1）并点击「开始」进行下一局**。
+> 每局游戏结束（胜利 / 战败）后，HSOnyx 会自动关闭结算画面、返回选牌界面，并**固定选择第 1 个卡组（Slot #1）并点击「开始」进行下一局**。
 
 > [!WARNING]
 > 自动化操作游戏可能违反暴雪《炉石传说》服务条款，并有账号停权风险。本项目仅供计算机视觉（OCR）、自动化测试与游戏 AI 决策研究交流使用，请自行承担使用风险。
@@ -247,8 +247,8 @@ AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 ### 1. macOS
 
 ```bash
-git clone https://github.com/carrot2333/HsOnyx.git
-cd HsOnyx
+git clone https://github.com/carrot2333/HSOnyx.git
+cd HSOnyx
 chmod +x scripts/setup_mac.sh
 ./scripts/setup_mac.sh
 ```
@@ -261,8 +261,8 @@ chmod +x scripts/setup_mac.sh
 ### 2. Windows
 
 ```bat
-git clone https://github.com/carrot2333/HsOnyx.git
-cd HsOnyx
+git clone https://github.com/carrot2333/HSOnyx.git
+cd HSOnyx
 scripts\setup_windows.bat
 ```
 
@@ -332,14 +332,14 @@ GNU General Public License v3.0
 
 ## 繁體中文
 
-# HsOnyx — Hearthstone Shadow Priest OCR Assistant
+# HSOnyx — Hearthstone Shadow Priest OCR Assistant
 
 跨平台（**Windows & macOS**）的《爐石戰記》**暗影牧（Shadow Priest）** OCR 識別與自動對戰輔助工具。
 
 > [!IMPORTANT]
 > **務必將暗影牧（Shadow Priest）卡組放在第 1 個卡組位置（選牌介面左上角第一位）！**
 >
-> 每局遊戲結束（勝利 / 戰敗）後，HsOnyx 會自動關閉結算畫面、返回選牌介面，並**固定選擇第 1 個卡組（Slot #1）點擊「開始」進行下一局**。
+> 每局遊戲結束（勝利 / 戰敗）後，HSOnyx 會自動關閉結算畫面、返回選牌介面，並**固定選擇第 1 個卡組（Slot #1）點擊「開始」進行下一局**。
 
 > [!WARNING]
 > 自動化操作遊戲可能違反暴雪《爐石戰記》服務條款並有帳號停權風險。本專案僅供電腦視覺（OCR）、自動化測試與遊戲 AI 決策研究交流使用，請自行承擔使用風險。
@@ -407,8 +407,8 @@ AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 ### 1. macOS
 
 ```bash
-git clone https://github.com/carrot2333/HsOnyx.git
-cd HsOnyx
+git clone https://github.com/carrot2333/HSOnyx.git
+cd HSOnyx
 chmod +x scripts/setup_mac.sh
 ./scripts/setup_mac.sh
 ```
@@ -421,8 +421,8 @@ chmod +x scripts/setup_mac.sh
 ### 2. Windows
 
 ```bat
-git clone https://github.com/carrot2333/HsOnyx.git
-cd HsOnyx
+git clone https://github.com/carrot2333/HSOnyx.git
+cd HSOnyx
 scripts\setup_windows.bat
 ```
 

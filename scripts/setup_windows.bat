@@ -1,5 +1,5 @@
 @echo off
-echo === HsOnyx Windows Setup ===
+echo === HSOnyx Windows Setup ===
 python -m venv .venv
 call .venv\Scripts\activate.bat
 python -m pip install --upgrade pip

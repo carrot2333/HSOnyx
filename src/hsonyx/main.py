@@ -1,4 +1,4 @@
-"""HsOnyx CLI entry point."""
+"""HSOnyx CLI entry point."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import argparse
 import logging
 import sys
 
-from hsonyx.config import HsOnyxConfig
+from hsonyx.config import HSOnyxConfig
 from hsonyx.deck import CardDatabase
 
 
@@ -19,7 +19,7 @@ def _setup_logging(verbose: bool) -> None:
     )
 
 
-def cmd_deck(cfg: HsOnyxConfig) -> int:
+def cmd_deck(cfg: HSOnyxConfig) -> int:
     db = CardDatabase(cfg.deck.code)
     print(f"Deck Code: {cfg.deck.code}")
     print(f"Format: {'Wild' if db.decoded.format == 1 else db.decoded.format} | Total Cards: {db.decoded.total_cards}")
@@ -31,8 +31,8 @@ def cmd_deck(cfg: HsOnyxConfig) -> int:
     return 0
 
 
-def cmd_run(cfg: HsOnyxConfig, dry_run: bool, max_games: int | None, no_requeue: bool) -> int:
-    from hsonyx.engine.bot import HsOnyxBot
+def cmd_run(cfg: HSOnyxConfig, dry_run: bool, max_games: int | None, no_requeue: bool) -> int:
+    from hsonyx.engine.bot import HSOnyxBot
 
     if dry_run:
         cfg.control.dry_run = True
@@ -40,12 +40,12 @@ def cmd_run(cfg: HsOnyxConfig, dry_run: bool, max_games: int | None, no_requeue:
         cfg.loop.max_games = max_games
     if no_requeue:
         cfg.loop.auto_requeue = False
-    bot = HsOnyxBot(cfg)
+    bot = HSOnyxBot(cfg)
     bot.run()
     return 0
 
 
-def cmd_calibrate(cfg: HsOnyxConfig, out_path: str) -> int:
+def cmd_calibrate(cfg: HSOnyxConfig, out_path: str) -> int:
     import cv2
 
     from hsonyx.vision.capture import ScreenCapturer
@@ -82,7 +82,7 @@ def cmd_calibrate(cfg: HsOnyxConfig, out_path: str) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="hsonyx",
-        description="HsOnyx: Cross-platform OCR Hearthstone Shadow Priest automation assistant",
+        description="HSOnyx: Cross-platform OCR Hearthstone Shadow Priest automation assistant",
     )
     parser.add_argument("-c", "--config", default=None, help="Path to custom YAML config file")
     parser.add_argument("-v", "--verbose", action="store_true", help="Enable debug logging")
@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     _setup_logging(args.verbose)
-    cfg = HsOnyxConfig.load(args.config)
+    cfg = HSOnyxConfig.load(args.config)
 
     if args.command == "deck":
         return cmd_deck(cfg)

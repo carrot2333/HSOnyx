@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hsonyx"
 version = "0.2.0"
-description = "HsOnyx: Cross-platform (Windows & macOS) OCR-powered Hearthstone Shadow Priest automation assistant"
+description = "HSOnyx: Cross-platform (Windows & macOS) OCR-powered Hearthstone Shadow Priest automation assistant"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-only" }

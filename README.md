@@ -12,35 +12,73 @@
 
 ## English
 
-Onyx is a cross-platform **Windows and macOS** OCR and automation assistant for **Hearthstone Shadow Priest**.
+# Onyx — Hearthstone Shadow Priest OCR Assistant
+
+Cross-platform (**Windows & macOS**) Hearthstone **Shadow Priest** OCR identification and automatic play assistance tool.
 
 > [!IMPORTANT]
-> You MUST place your Shadow Priest deck in **Deck Slot #1**, the first deck at the top-left of the deck-selection screen.
+> **You MUST place your Shadow Priest deck in the 1st deck slot (the top-left first position on the deck selection screen)!**
+>
+> After each match (victory / defeat), Onyx will automatically close the result screen, return to the deck selection screen, and **always select the 1st deck slot (Slot #1) and click Play to start the next match**.
 
 > [!WARNING]
-> Automating gameplay may violate Blizzard's Hearthstone Terms of Service and may carry an account-suspension risk. This project is for computer vision, automation testing, and game-AI research only. Use it at your own risk.
+> Automating game actions may violate Blizzard's Hearthstone Terms of Service and may carry an account suspension risk. This project is for computer vision (OCR), automation testing, and game AI decision research and communication only. Use it at your own risk.
 
 ---
 
-## Features
+## Core Features
 
-- **Windows and macOS support**: Uses `mss` for cross-platform captures, `Quartz` or `pygetwindow` for window positioning, and normalized coordinates for 16:9 and 16:10 screens.
-- **Multilingual OCR**: Uses `RapidOCR` by default and can fall back to `EasyOCR` or `Tesseract`.
-- **Card and effect parsing**: Includes fuzzy matching and dynamic parsing for damage, buffs, card draw, spell damage, locations, and unknown or generated cards.
-- **Shadow Priest strategy**: Supports lethal calculations, favorable trades, defensive decisions, card sequencing, and automatic turn actions.
-- **Full match loop**: Main menu, deck selection, matchmaking, Mulligan, play, turn ending, result handling, and automatic requeue.
+- **Windows & macOS support**: Uses `mss` for cross-platform screenshots, `Quartz` / `pygetwindow` for window positioning (supports Windows high DPI and macOS coordinate mapping), and normalized proportional coordinates for 16:9 / 16:10 screens.
+- **Multilingual OCR card and effect recognition**: Built-in `RapidOCR` (default, offline, lightweight, supports Traditional Chinese, Simplified Chinese, and English), with automatic fallback to `EasyOCR` / `Tesseract`; built-in fuzzy matching and a dynamic OCR effect parser (`effect_parser.py`) that can parse damage, buffs, card draw, spell damage, locations, and other effects even for generated or unknown cards.
+- **Intelligent location operation (Cathedral of Atonement)**:
+  - If you have no friendly minions on the board, the bot plays a minion before activating the location to avoid wasting the activation.
+  - An activated location is **dragged onto the best friendly minion face** (preferring a minion that can attack this turn to deal +2 damage or secure lethal, or protecting core aura minions such as `Voidtouched Attendant`, `Papercraft Angel`, and `Ethereal Oracle` from crossing their damage threshold).
+  - Supports `drag` (drag directly, default) and `click_then_click` (click the location, then click the target minion).
+- **Shadow Priest AI that does not blindly face or clear the board**:
+  - **Precise lethal calculation**: Integrates `Voidtouched Attendant` (both heroes take 1 additional damage), `Ethereal Oracle` (spell damage +1), `Shadowcloth Needle` (all Shadow spells deal 1 damage), `Mind Sear` (killing a minion deals 3 additional face damage), location +2 attack, Shadowform Hero Power, and enemy Taunt calculations.
+  - **Board trade vs. face pressure evaluation**: Prioritizes dealing with Taunts and high-threat minions, avoids inefficient favorable-kill trades, favors clearing to preserve health when your health is low, and aggressively races face damage when the opponent enters lethal range.
+  - **Chain play sequencing**:
+    1. Equip `Shadowcloth Needle` before casting Shadow spells.
+    2. Play `Voidtouched Attendant` before damage spells, Hero Powers, or attacks.
+    3. Play `Papercraft Angel` before using the 0-cost Hero Power.
+    4. Deal damage to the enemy hero before playing `Frenzied Felwing` (cost reduction) and `Twilight Deceptor` (draw a Shadow spell).
+    5. Prefer casting `Mind Sear` on a minion it can kill to trigger the additional 3 face damage.
+    6. Follow `Elder Word: Foresight` / `Elder Word: Flay` with a Shadow spell to trigger repeated effects.
+    7. Safe self-damage protection: does not use `Acupuncture`, `Shadowbomber`, or `Raise Dead` in ways that kill itself.
+    8. Supports `Dark Deacon` choice options (`CHOOSE_ONE`) and `Snake Oil` for spell-damage finishing or face damage.
+- **Fully automatic next-match loop**: Main menu → deck selection (**1st deck slot**) → matchmaking → Mulligan → automatic cards and attacks → end turn → result screen closes automatically and the 1st deck is selected again for the next match.
 
 ---
 
-## Supported Deck
+## Supported Deck (Shadow Priest)
 
-Deck code:
+Deck Code:
 
 ```text
 AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 ```
 
-Run `onyx deck` to view the decoded card list.
+| Count | Cost | Type | English Name | Core Synergy / Strategy |
+|---:|---:|---|---|---|
+| 1x | 0 | Spell (Shadow) | Raise Dead | Recovers a resource after a friendly minion dies if health is safe |
+| 2x | 1 | Spell (Shadow) | Acupuncture | Combines with Voidtouched Attendant / Shadowcloth Needle for high damage and suicide prevention |
+| 2x | 1 | Spell (Shadow) | Elder Word: Flay | Copies the next Shadow spell to deal 3 damage to a random enemy |
+| 2x | 1 | Spell (Shadow) | Mind Sear | Prioritize killing minions to trigger 3 additional face damage |
+| 2x | 1 | Minion | Miracle Salesman | Strong 1-cost card; Deathrattle gives Snake Oil, which can combine with Ethereal Oracle spell damage |
+| 2x | 1 | Minion | Shadowbomber | 1-cost face damage and cost-reduction / draw trigger |
+| 2x | 2 | Spell (Shadow) | Mind Blast | Efficient lethal direct damage |
+| 2x | 2 | Minion | Papercraft Angel | Enables the 0-cost Hero Power and should be played first |
+| 2x | 2 | Weapon | Shadowcloth Needle | Equip before Shadow spells to deal 1 damage everywhere |
+| 1x | 2 | Minion | Twilight Deceptor | After the hero takes damage this turn, play it to draw a Shadow spell |
+| 2x | 2 | Minion | Voidtouched Attendant | Play first to amplify all later damage dealt to heroes |
+| 1x | 3 | Location | Cathedral of Atonement | **Automatically drags onto the best friendly minion** for +2/+1 and card draw |
+| 2x | 3 | Minion | Dark Deacon | Choose a C'Thun option after casting a Shadow spell |
+| 2x | 3 | Spell (Shadow) | Elder Word: Foresight | Draw cards, reduce their cost by 2, and copy the next Shadow spell |
+| 2x | 4 | Minion | Ethereal Oracle | Spell damage +1; combines with low-cost spells to trigger Spellburst and draw 2 |
+| 2x | 4 | Minion | Frenzied Felwing | Dealing hero damage reduces this card's cost and enables free board development |
+| 1x | 5 | Minion | Darkbishop Benedictus | Enter Shadowform at the start; must be mulliganed away |
+
+> View the full decoded deck list with: `onyx deck`
 
 ---
 
@@ -55,7 +93,10 @@ chmod +x scripts/setup_mac.sh
 ./scripts/setup_mac.sh
 ```
 
-On macOS, enable **Screen Recording** and **Accessibility** for your terminal or Python in **System Settings → Privacy & Security**.
+> **Required macOS permissions**:
+> Go to **System Settings → Privacy & Security**:
+> - **Screen Recording**: Enable it for your terminal (Terminal / iTerm / VS Code) or Python.
+> - **Accessibility**: Enable it for your terminal or Python, otherwise the bot cannot move or drag the mouse.
 
 ### 2. Windows
 
@@ -65,13 +106,13 @@ cd Onyx
 scripts\setup_windows.bat
 ```
 
-Set Hearthstone to **16:9 windowed mode**, such as `1280×720` or `1920×1080`, and avoid having the taskbar cover the game window.
+Set Hearthstone to **16:9 windowed mode** (for example `1280×720` or `1920×1080`) and avoid having the taskbar cover the game window.
 
 ---
 
 ## Usage
 
-1. Open Hearthstone and confirm that your Shadow Priest deck is in **Deck Slot #1**.
+1. Open Hearthstone and **confirm that your Shadow Priest deck is in the 1st deck slot (the top-left first position)**.
 2. Activate the virtual environment:
    - macOS: `source .venv/bin/activate`
    - Windows: `.venv\Scripts\activate.bat`
@@ -79,37 +120,37 @@ Set Hearthstone to **16:9 windowed mode**, such as `1280×720` or `1920×1080`, 
    ```bash
    onyx deck
    ```
-4. Generate a calibration overlay:
+4. Generate a calibration overlay (for first-time use, verify that the ROI boxes align with the buttons, hand, and mana):
    ```bash
    onyx calibrate -o debug_captures/calibration.png
    ```
-5. Use dry-run mode without moving the mouse:
+5. **Dry-run mode (does not move the mouse)**:
    ```bash
    onyx run --dry-run -v
    ```
-6. Run Onyx:
+6. **Run automatically**:
    ```bash
    onyx run
    ```
-   - Limit matches: `onyx run --max-games 10`
+   - Limit the number of matches: `onyx run --max-games 10`
    - Disable automatic requeue: `onyx run --no-requeue`
-   - Use a custom configuration: `onyx -c config/local_config.yaml run`
+   - Use a custom config file: `onyx -c config/local_config.yaml run`
 
 ### Emergency Stop
 
 - Press `Ctrl + C` in the terminal.
-- Quickly move the mouse to the top-left corner to trigger PyAutoGUI's fail-safe.
+- Or quickly move the mouse to the **top-left corner** of the screen to trigger PyAutoGUI Fail-Safe and stop immediately.
 
 ---
 
 ## Configuration (`config/default_config.yaml`)
 
-- `deck.slot_index`: Default `1`, corresponding to the first deck at the top-left.
+- `deck.slot_index`: Default `1` (corresponds to the top-left 1st deck slot; do not change it and ensure Shadow Priest is first).
 - `ocr.backend`: `auto` | `rapidocr` | `easyocr` | `tesseract` | `none`.
-- `control.location_activation_mode`: `drag` or `click_then_click`.
-- `strategy.low_hp_defensive_threshold`: Lower this threshold to favor defensive play.
-- `strategy.enemy_low_hp_race_threshold`: Lower this threshold to favor race and face damage.
-- `loop.auto_requeue`: Default `true`; automatically requeues after a match.
+- `control.location_activation_mode`: `drag` (default, drag the location directly onto a friendly minion) or `click_then_click` (click the location first, then click a friendly minion).
+- `strategy.low_hp_defensive_threshold`: When health is below this threshold, favor clearing the board and survival.
+- `strategy.enemy_low_hp_race_threshold`: When enemy health is below this threshold, favor face damage and race pressure.
+- `loop.auto_requeue`: Default `true`; after a match ends, automatically select the 1st deck slot and requeue.
 
 ---
 
@@ -127,35 +168,73 @@ GNU General Public License v3.0
 
 ## 简体中文
 
-Onyx 是一款跨平台（**Windows & macOS**）的《炉石传说》**暗影牧** OCR识别与自动对战辅助工具。
+# Onyx — 炉石传说暗影牧 OCR 助手
+
+跨平台（**Windows & macOS**）的《炉石传说》**暗影牧（Shadow Priest）** OCR识别与自动对战辅助工具。
 
 > [!IMPORTANT]
-> 请务必将暗影牧套牌放在第 **1** 个卡组位置（选牌界面左上角第一位）。
+> **务必将暗影牧（Shadow Priest）套牌放在第 1 个卡组位置（选牌界面左上角第一位）！**
+>
+> 每局游戏结束（胜利 / 战败）后，Onyx 会自动关闭结算画面、返回选牌界面，并**固定选择第 1 个卡组（Slot #1）并点击「开始」进行下一局**。
 
 > [!WARNING]
-> 自动化操作游戏可能违反暴雪《炉石传说》服务条款，并可能导致账号停权。本项目仅供计算机视觉（OCR）、自动化测试与游戏 AI 决策研究交流使用，请自行承担使用风险。
+> 自动化操作游戏可能违反暴雪《炉石传说》服务条款，并有账号停权风险。本项目仅供计算机视觉（OCR）、自动化测试与游戏 AI 决策研究交流使用，请自行承担使用风险。
 
 ---
 
 ## 核心功能
 
-- **支持 Windows & macOS**：使用 `mss` 跨平台截图、`Quartz` / `pygetwindow` 定位窗口，并使用比例归一化坐标适配 16:9 / 16:10 屏幕。
-- **多语言 OCR 卡牌与效果识别**：内置 `RapidOCR`（默认离线识别），可回退到 `EasyOCR` / `Tesseract`；支持模糊匹配和动态效果解析。
-- **智慧地点击发**：支持直接拖拽或点击地点再点击目标随从，并优先选择合适的友方随从。
-- **暗影牧决策策略**：整合斩杀计算、交换评估、保命选择与连锁出牌顺序优化。
-- **全自动下一局**：主菜单 → 选牌 → 配对 → 起手换牌 → 出牌与攻击 → 结算 → 自动重排下一局。
+- **支持 Windows & macOS**：使用 `mss` 跨平台截图、`Quartz` / `pygetwindow` 窗口定位（支持 Windows 高 DPI 与 macOS 坐标映射），并采用比例归一化坐标适配 16:9 / 16:10 屏幕。
+- **多语言 OCR 卡牌与效果识别**：内置 `RapidOCR`（默认、离线、轻量，支持繁简中文与英文），可自动回退至 `EasyOCR` / `Tesseract`；内置模糊匹配与动态 OCR 效果解析器（`effect_parser.py`），即使遇到衍生牌或未知卡牌也能解析伤害、增益、抽牌、法术伤害、地点等效果。
+- **智慧地点击发（Cathedral of Atonement / 赎罪大教堂）**：
+  - 场上没有己方随从时会先下怪再触发地点，避免空放浪费。
+  - 会将已开启的地点**拖曳到最适合的己方随从脸上**（优先选择当回合可攻击随从以打出 +2 伤害或斩杀，或保护 `Voidtouched Attendant` / `Papercraft Angel` / `Ethereal Oracle` 等核心光环随从脱离解牌血线）。
+  - 支持 `drag`（默认直接拖曳）与 `click_then_click`（点击地点再点目标随从）两种操作模式。
+- **不盲目打脸、不盲目解场的暗影牧 AI**：
+  - **精准斩杀计算**：整合 `Voidtouched Attendant`（双方英雄多受 1 点伤害）、`Ethereal Oracle`（法术伤害 +1）、`Shadowcloth Needle`（暗影法术全场打 1）、`Mind Sear`击杀追加 3 点打脸、地点 +2 攻击、暗影形态英雄技能以及敌方嘲讽计算。
+  - **优势交换与抢血评估**：优先处理嘲讽与高威胁随从，避免低收益自杀交换；自身血线偏低时偏向解场保命，对手血线进入斩杀射程时积极抢血。
+  - **连锁出牌顺序优化**：
+    1. 先装上 `Shadowcloth Needle` 再放暗影法术。
+    2. 先下 `Voidtouched Attendant` 再打伤害法术 / 英雄技能 / 攻击。
+    3. 先下 `Papercraft Angel` 再使用 0 费英雄技能。
+    4. 先对敌方英雄造成伤害，再打 `Frenzied Felwing`（减费）与 `Twilight Deceptor`（抽暗影法术）。
+    5. 优先对可击杀的随从施放 `Mind Sear`，触发额外 3 点打脸伤害。
+    6. `Elder Word: Foresight` / `Elder Word: Flay` 后接暗影法术触发重复效果。
+    7. 安全自伤保护：不会用 `Acupuncture` / `Shadowbomber` / `Raise Dead` 把自己打死。
+    8. 支持 `Dark Deacon` 选择选项（`CHOOSE_ONE`）与 `Snake Oil` 配合法术伤害补刀或打脸。
+- **全自动循环下一局**：主菜单 → 选牌（**第 1 个卡组位置**）→ 配对 → 起手换牌（Mulligan）→ 自动出牌与攻击 → 结束回合 → 结算画面自动关闭并重新选择第 1 个卡组开始下一局。
 
 ---
 
-## 支持的套牌
+## 支持卡组（暗影牧）
 
-套牌代码：
+卡组代码（Deck Code）：
 
 ```text
 AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 ```
 
-执行 `onyx deck` 可查看程序解码后的完整套牌清单。
+| 数量 | 费用 | 类型 | 英文名称 | 简体中文 | 核心联动 / 策略 |
+|---:|---:|---|---|---|---|
+| 1x | 0 | 法术（暗影） | Raise Dead | 复活死者 | 友方随从阵亡后且血线安全时回手补资源 |
+| 2x | 1 | 法术（暗影） | Acupuncture | 针灸 | 搭配虚触侍从 / 影布针打高额伤害（防自杀） |
+| 2x | 1 | 法术（暗影） | Elder Word: Flay | 古神真言：鞭挞 | 下一个暗影法术重复对随机敌人造成 3 点伤害 |
+| 2x | 1 | 法术（暗影） | Mind Sear | 心灵灼烧 | 优先打能击杀的随从以触发额外 3 点打脸伤害 |
+| 2x | 1 | 随从 | Miracle Salesman | 奇迹推销员 | 优质 1 费随从，死亡获得蛇油（可配神谕者法术伤害） |
+| 2x | 1 | 随从 | Shadowbomber | 暗影轰炸者 | 1 费抢血，并配合减费 / 抽牌触发条件 |
+| 2x | 2 | 法术（暗影） | Mind Blast | 心灵震爆 | 高效率斩杀直伤 |
+| 2x | 2 | 随从 | Papercraft Angel | 纸艺天使 | 英雄技能降为 0 费，应优先施放 |
+| 2x | 2 | 武器 | Shadowcloth Needle | 影布针 | 优先在暗影法术前装备，触发全场打 1 |
+| 1x | 2 | 随从 | Twilight Deceptor | 暮光欺诈者 | 英雄本回合受伤后打出，抽取暗影法术 |
+| 2x | 2 | 随从 | Voidtouched Attendant | 虚触侍从 | 优先打出，以放大后续所有对英雄造成的伤害 |
+| 1x | 3 | 地点 | Cathedral of Atonement | 赎罪大教堂 | **自动拖曳到最佳己方随从**，获得 +2/+1 并抽牌 |
+| 2x | 3 | 随从 | Dark Deacon | 黑暗执事 | 施放暗影法术后触发克苏恩选项选择 |
+| 2x | 3 | 法术（暗影） | Elder Word: Foresight | 古神真言：预视 | 抽牌并使费用降低 2，下个暗影法术重复触发 |
+| 2x | 4 | 随从 | Ethereal Oracle | 虚灵神谕者 | 法术伤害 +1，搭配低费法术触发法术迸发并抽 2 张 |
+| 2x | 4 | 随从 | Frenzied Felwing | 狂乱魔翼 | 对敌方英雄造成伤害后减费，并能免费铺场 |
+| 1x | 5 | 随从 | Darkbishop Benedictus | 黑暗主教本尼迪塔斯 | 开局进入暗影形态（起手必换走） |
+
+> 查看程序解码后的完整卡组清单可执行：`onyx deck`
 
 ---
 
@@ -170,7 +249,10 @@ chmod +x scripts/setup_mac.sh
 ./scripts/setup_mac.sh
 ```
 
-请前往「系统设置 → 隐私与安全性」，为终端、iTerm、VS Code 或 Python 启用**屏幕录制**和**辅助使用**权限。
+> **macOS 权限设置（必做）**：
+> 前往「系统设置 → 隐私与安全性」：
+> - **屏幕录制（Screen Recording）**：勾选你的终端（Terminal / iTerm / VS Code）或 Python。
+> - **辅助使用（Accessibility）**：勾选你的终端或 Python，否则无法自动移动或拖曳鼠标。
 
 ### 2. Windows
 
@@ -186,15 +268,15 @@ scripts\setup_windows.bat
 
 ## 使用教程
 
-1. 打开《炉石传说》，确认暗影牧套牌位于第 **1** 个卡组位置（左上角第一位）。
+1. 打开《炉石传说》，**确认你的暗影牧（Shadow Priest）套牌位于第 1 个卡组位置（左上角第一位）**！
 2. 启动虚拟环境：
-   - macOS：`source .venv/bin/activate`
-   - Windows：`.venv\Scripts\activate.bat`
+   - macOS: `source .venv/bin/activate`
+   - Windows: `.venv\Scripts\activate.bat`
 3. 验证套牌解码：
    ```bash
    onyx deck
    ```
-4. 生成校准叠图：
+4. 生成校准叠图（建议第一次使用时先检查 ROI 框是否对准按钮、手牌与法力）：
    ```bash
    onyx calibrate -o debug_captures/calibration.png
    ```
@@ -206,25 +288,25 @@ scripts\setup_windows.bat
    ```bash
    onyx run
    ```
-   - 限制对局局数：`onyx run --max-games 10`
-   - 关闭自动重排：`onyx run --no-requeue`
-   - 使用自定义配置：`onyx -c config/local_config.yaml run`
+   - 限制游玩局数：`onyx run --max-games 10`
+   - 关闭自动重排下一局：`onyx run --no-requeue`
+   - 使用自定义配置文件：`onyx -c config/local_config.yaml run`
 
 ### 紧急停止
 
-- 在终端按 `Ctrl + C`。
-- 或将鼠标快速甩到屏幕左上角触发 PyAutoGUI Fail-Safe。
+- 在终端按 `Ctrl + C`
+- 或将鼠标**快速甩到屏幕左上角**触发 PyAutoGUI Fail-Safe 立即中止。
 
 ---
 
 ## 配置文件说明 (`config/default_config.yaml`)
 
-- `deck.slot_index`: 默认 `1`（对应左上角第一个卡组位置）。
+- `deck.slot_index`: 默认 `1`（对应左上角第 1 个卡组位置，**请勿随意修改，并确保暗影牧放在第一位**）。
 - `ocr.backend`: `auto` | `rapidocr` | `easyocr` | `tesseract` | `none`。
-- `control.location_activation_mode`: `drag`（默认，拖拽地点到随从）或 `click_then_click`（先点击地点再点击随从）。
-- `strategy.low_hp_defensive_threshold`: 自身血量低于此阈值时偏向解场保命。
-- `strategy.enemy_low_hp_race_threshold`: 敌方血量低于此阈值时偏向抢血。
-- `loop.auto_requeue`: 默认 `true`，对局结束后自动选择第一个卡组重排。
+- `control.location_activation_mode`: `drag`（默认，直接将地点拖曳到己方随从）或 `click_then_click`（先点击地点，再点击随从）。
+- `strategy.low_hp_defensive_threshold`: 自身血量低于此阈值时偏向控场解怪。
+- `strategy.enemy_low_hp_race_threshold`: 敌方血量低于此阈值时偏向抢血压制。
+- `loop.auto_requeue`: 默认 `true`，对局结束后自动选择第 1 个卡组重排。
 
 ---
 
@@ -241,6 +323,8 @@ GNU General Public License v3.0
 ---
 
 ## 繁體中文
+
+# Onyx — Hearthstone Shadow Priest OCR Assistant
 
 跨平台（**Windows & macOS**）的《爐石戰記》（Hearthstone）**暗影牧（Shadow Priest）** OCR 識別與自動對戰輔助工具。
 

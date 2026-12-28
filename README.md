@@ -242,35 +242,71 @@ GNU General Public License v3.0
 
 ## 繁體中文
 
-Onyx 是一款跨平台（**Windows & macOS**）的《爐石戰記》**暗影牧** OCR 識別與自動對戰輔助工具。
+跨平台（**Windows & macOS**）的《爐石戰記》（Hearthstone）**暗影牧（Shadow Priest）** OCR 識別與自動對戰輔助工具。
 
 > [!IMPORTANT]
-> 請務必將暗影牧套牌放在第 **1** 個卡組位置（選牌介面左上角第一位）。
+> **務必將暗影牧（Shadow Priest）卡組放在第 1 個卡組位置（選牌介面左上角第一位）！**
+>
+> 每局遊戲結束（勝利 / 戰敗）後，Onyx 會自動關閉結算畫面、返回選牌介面，並**固定選擇第 1 個卡組（Slot #1）點擊「開始」進行下一局**。
 
 > [!WARNING]
-> 自動化操作遊戲可能違反暴雪《爐石戰記》服務條款並有帳號停權風險。本專案僅供電腦視覺（OCR）、自動化測試與遊戲 AI 決策研究交流使用，請自行承擔使用風險。
+> 自動化操作遊戲可能違反 Blizzard（暴雪）《爐石戰記》服務條款並有帳號停權風險。本專案僅供電腦視覺（OCR）、自動化測試與遊戲 AI 決策研究交流使用，請自行承擔使用風險。
 
 ---
 
 ## 核心功能
 
-- **支援 Windows & macOS**：使用 `mss` 跨平台截圖、`Quartz` / `pygetwindow` 視窗定位，並採用比例歸一化座標適配 16:9 / 16:10 螢幕。
-- **多語言 OCR 卡牌與效果識別**：內建 `RapidOCR`（預設離線識別），可回退至 `EasyOCR` / `Tesseract`；支援模糊比對與動態效果解析。
-- **智慧地點操作**：支援直接拖曳或點擊地點後再點擊目標隨從，並優先選擇合適的己方隨從。
-- **暗影牧決策策略**：整合斬殺計算、交換評估、保命判斷與連鎖出牌順序最佳化。
-- **全自動下一局**：主選單 → 選牌 → 配對 → 起手換牌 → 出牌與攻擊 → 結算 → 自動重排下一局。
+- **支援 Windows & macOS**：使用 `mss` 跨平台截圖、`Quartz` / `pygetwindow` 視窗定位（支援 Windows 高 DPI 與 macOS 座標映射），並採用比例歸一化座標適配 16:9 / 16:10 螢幕。
+- **多語言 OCR 卡牌與效果識別**：內建 `RapidOCR`（預設，離線、輕量、支援繁簡中文與英文），可自動回退至 `EasyOCR` / `Tesseract`；內建模糊匹配與動態 OCR 效果解析器（`effect_parser.py`），即使遇到衍生牌或未知卡牌也能解析傷害、增益、抽牌、法術傷害、地點等效果。
+- **智慧地點操作（Cathedral of Atonement / 贖罪大教堂）**：
+  - 場上沒有己方隨從時會先下怪再觸發地點，避免空放浪費。
+  - 會將已開啟的地點**拖曳到最適合的己方隨從臉上**（優先選擇當回合可攻擊隨從以打出 +2 傷害或斬殺、或保護 `Voidtouched Attendant` / `Papercraft Angel` / `Ethereal Oracle` 等核心光環怪脫離解牌血線）。
+  - 支援 `drag`（預設直接拖曳）與 `click_then_click`（點擊地點再點目標隨從）兩種操作模式。
+- **不無腦打臉、不盲目解場的 Shadow Priest AI**：
+  - **精準斬殺計算**：整合 `Voidtouched Attendant`（雙方英雄多受 1 點傷害）、`Ethereal Oracle`（法術傷害 +1）、`Shadowcloth Needle`（暗影法術全場打 1）、`Mind Sear` 擊殺追加 3 點打臉、地點 +2 攻擊、暗影形態英雄技能、以及敵方嘲諷計算。
+  - **優勢交換 vs 搶血評估**：會優先處理嘲諷與高威脅隨從、避免低效益自殺交換，當自身血線偏低時偏向解場保命，當對手血線進入斬殺射程時積極搶血。
+  - **連鎖出牌順序最佳化**：
+    1. 先掛 `Shadowcloth Needle` 再放暗影法術。
+    2. 先下 `Voidtouched Attendant` 再打傷害法術 / 英雄技能 / 攻擊。
+    3. 先下 `Papercraft Angel` 再用 0 費英雄技能。
+    4. 先造成英雄傷害再打 `Frenzied Felwing`（減費）與 `Twilight Deceptor`（抽暗影法術）。
+    5. 優先對可擊殺的随從施放 `Mind Sear` 觸發額外 3 點打臉傷害。
+    6. `Elder Word: Foresight` / `Elder Word: Flay` 後接暗影法術觸發重複效果。
+    7. 安全自傷保護：不會用 `Acupuncture` / `Shadowbomber` / `Raise Dead` 把自己打死。
+    8. 支援 `Dark Deacon` 選擇選項（`CHOOSE_ONE`）與 `Snake Oil` 配合法傷補刀或打臉。
+- **全自動循環下一局**：主選單 → 選牌（**第 1 個卡組位置**）→ 配對 → 起手換牌（Mulligan）→ 自動出牌與攻擊 → 結束回合 → 結算畫面自動關閉並重新選擇第 1 個卡組開下一局。
 
 ---
 
-## 支援卡組
+## 支援卡組（Shadow Priest）
 
-卡組代碼：
+卡組代碼（Deck Code）：
 
 ```text
 AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 ```
 
-執行 `onyx deck` 可查看程式解碼後的完整卡組清單。
+| 數量 | 費用 | 類型 | 英文名稱 | 繁體中文 | 核心連動 / 策略 |
+|---:|---:|---|---|---|---|
+| 1x | 0 | Spell (Shadow) | Raise Dead | 復活死者 | 友方隨從陣亡後且血線安全時回手補資源 |
+| 2x | 1 | Spell (Shadow) | Acupuncture | 針灸 | 搭配虛觸侍從 / 影布針打高額傷害（防自殺） |
+| 2x | 1 | Spell (Shadow) | Elder Word: Flay | 古神真言：鞭撻 | 下一個暗影法術重複打隨機敵人 3 |
+| 2x | 1 | Spell (Shadow) | Mind Sear | 心靈灼燒 | 優先打能擊殺的怪以觸發額外 3 點打臉 |
+| 2x | 1 | Minion | Miracle Salesman | 奇蹟推銷員 | 優質 1 費，死亡獲得蛇油（可配神諭者法傷） |
+| 2x | 1 | Minion | Shadowbomber | 暗影轟炸者 | 1 費搶血與配合減費 / 抽牌觸發條件 |
+| 2x | 2 | Spell (Shadow) | Mind Blast | 心靈震爆 | 高效率斬殺直傷 |
+| 2x | 2 | Minion | Papercraft Angel | 紙藝天使 | 英雄技能 0 費，優先於技能施放 |
+| 2x | 2 | Weapon | Shadowcloth Needle | 影布針 | 優先於暗影法術裝備，觸發全場打 1 |
+| 1x | 2 | Minion | Twilight Deceptor | 暮光欺詐者 | 英雄本回合受傷後打出，抽暗影法術 |
+| 2x | 2 | Minion | Voidtouched Attendant | 虛觸侍從 | 優先打出以放大後續所有對英雄傷害 |
+| 1x | 3 | Location | Cathedral of Atonement | 贖罪大教堂 | **自動拖曳至最佳己方隨從** +2/+1 並抽牌 |
+| 2x | 3 | Minion | Dark Deacon | 黑暗執事 | 施放暗影法術後觸發 C'Thun 選項選擇 |
+| 2x | 3 | Spell (Shadow) | Elder Word: Foresight | 古神真言：預視 | 抽牌減 2 費，下個暗影法術重複 |
+| 2x | 4 | Minion | Ethereal Oracle | 虛靈神諭者 | 法傷 +1，搭配低費法術觸發法術迸發抽 2 |
+| 2x | 4 | Minion | Frenzied Felwing | 狂亂魔翼 | 對敵方英雄造成傷害減費後免費鋪場 |
+| 1x | 5 | Minion | Darkbishop Benedictus | 黑暗主教本尼迪塔斯 | 開局進入暗影形態（起手必換走） |
+
+> 查看程式解碼後的完整卡組清單可執行：`onyx deck`
 
 ---
 
@@ -285,7 +321,10 @@ chmod +x scripts/setup_mac.sh
 ./scripts/setup_mac.sh
 ```
 
-請前往「系統設定 → 隱私權與安全性」，為終端機、iTerm、VS Code 或 Python 啟用**螢幕錄製**與**輔助使用**權限。
+> **macOS 權限設定（必做）**：
+> 前往「系統設定 → 隱私權與安全性」：
+> - **螢幕錄製（Screen Recording）**：勾選你的終端機（Terminal / iTerm / VS Code）或 Python。
+> - **輔助使用（Accessibility）**：勾選你的終端機或 Python，否則無法自動移動與拖曳滑鼠。
 
 ### 2. Windows
 

@@ -7,12 +7,12 @@ from typing import Callable
 
 import numpy as np
 
-from onyx.deck import CardDatabase
-from onyx.models import BoardMinion, GamePhase, GameState, HandCard, HeroState
-from onyx.ocr.effect_parser import parse_card_effect
-from onyx.ocr.engine import OCREngine, extract_first_int
-from onyx.vision.detector import PhaseDetector, bgr_to_hsv_ocv, hsv_ratio
-from onyx.vision.layout import HearthstoneLayout, NormRect
+from hsonyx.deck import CardDatabase
+from hsonyx.models import BoardMinion, GamePhase, GameState, HandCard, HeroState
+from hsonyx.ocr.effect_parser import parse_card_effect
+from hsonyx.ocr.engine import OCREngine, extract_first_int
+from hsonyx.vision.detector import PhaseDetector, bgr_to_hsv_ocv, hsv_ratio
+from hsonyx.vision.layout import HearthstoneLayout, NormRect
 
 try:
     import cv2

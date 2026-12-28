@@ -1,6 +1,6 @@
 <div align="center">
 
-# Onyx
+# HsOnyx
 
 | English | 简体中文 | 繁體中文 |
 |:---:|:---:|:---:|
@@ -12,14 +12,14 @@
 
 ## English
 
-# Onyx — Hearthstone Shadow Priest OCR Assistant
+# HsOnyx — Hearthstone Shadow Priest OCR Assistant
 
 Cross-platform (**Windows & macOS**) Hearthstone **Shadow Priest** OCR identification and automatic play assistance tool.
 
 > [!IMPORTANT]
 > **You MUST place your Shadow Priest deck in the 1st deck slot (the top-left first position on the deck selection screen)!**
 >
-> After each match (victory / defeat), Onyx will automatically close the result screen, return to the deck selection screen, and **always select the 1st deck slot (Slot #1) and click Play to start the next match**.
+> After each match (victory / defeat), HsOnyx will automatically close the result screen, return to the deck selection screen, and **always select the 1st deck slot (Slot #1) and click Play to start the next match**.
 
 > [!WARNING]
 > Automating game actions may violate Blizzard's Hearthstone Terms of Service and may carry an account suspension risk. This project is for computer vision (OCR), automation testing, and game AI decision research and communication only. Use it at your own risk.
@@ -78,7 +78,7 @@ AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 | 2x | 4 | Minion | Frenzied Felwing | Dealing hero damage reduces this card's cost and enables free board development |
 | 1x | 5 | Minion | Darkbishop Benedictus | Enter Shadowform at the start; must be mulliganed away |
 
-> View the full decoded deck list with: `onyx deck`
+> View the full decoded deck list with: `hsonyx deck`
 
 ---
 
@@ -87,8 +87,8 @@ AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 ### 1. macOS
 
 ```bash
-git clone https://github.com/carrot2333/Onyx.git
-cd Onyx
+git clone https://github.com/carrot2333/HsOnyx.git
+cd HsOnyx
 chmod +x scripts/setup_mac.sh
 ./scripts/setup_mac.sh
 ```
@@ -101,8 +101,8 @@ chmod +x scripts/setup_mac.sh
 ### 2. Windows
 
 ```bat
-git clone https://github.com/carrot2333/Onyx.git
-cd Onyx
+git clone https://github.com/carrot2333/HsOnyx.git
+cd HsOnyx
 scripts\setup_windows.bat
 ```
 
@@ -118,27 +118,27 @@ Set Hearthstone to **16:9 windowed mode** (for example `1280×720` or `1920×108
    - Windows: `.venv\Scripts\activate.bat`
 3. Verify deck decoding:
    ```bash
-   onyx deck
+   hsonyx deck
    ```
 
 4. Generate a calibration overlay (for first-time use, verify that the ROI boxes align with the buttons, hand, and mana):
    ```bash
-   onyx calibrate -o debug_captures/calibration.png
+   hsonyx calibrate -o debug_captures/calibration.png
    ```
 
 5. **Dry-run mode (does not move the mouse)**:
    ```bash
-   onyx run --dry-run -v
+   hsonyx run --dry-run -v
    ```
 
 6. **Run automatically**:
    ```bash
-   onyx run
+   hsonyx run
    ```
 
-   - Limit the number of matches: `onyx run --max-games 10`
-   - Disable automatic requeue: `onyx run --no-requeue`
-   - Use a custom config file: `onyx -c config/local_config.yaml run`
+   - Limit the number of matches: `hsonyx run --max-games 10`
+   - Disable automatic requeue: `hsonyx run --no-requeue`
+   - Use a custom config file: `hsonyx -c config/local_config.yaml run`
 
 ### Emergency Stop
 
@@ -172,14 +172,14 @@ GNU General Public License v3.0
 
 ## 简体中文
 
-# Onyx — 炉石传说暗影牧 OCR 助手
+# HsOnyx — 炉石传说暗影牧 OCR 助手
 
 跨平台（**Windows & macOS**）的《炉石传说》**暗影牧（Shadow Priest）** OCR识别与自动对战辅助工具。
 
 > [!IMPORTANT]
 > **务必将暗影牧（Shadow Priest）套牌放在第 1 个卡组位置（选牌界面左上角第一位）！**
 >
-> 每局游戏结束（胜利 / 战败）后，Onyx 会自动关闭结算画面、返回选牌界面，并**固定选择第 1 个卡组（Slot #1）并点击「开始」进行下一局**。
+> 每局游戏结束（胜利 / 战败）后，HsOnyx 会自动关闭结算画面、返回选牌界面，并**固定选择第 1 个卡组（Slot #1）并点击「开始」进行下一局**。
 
 > [!WARNING]
 > 自动化操作游戏可能违反暴雪《炉石传说》服务条款，并有账号停权风险。本项目仅供计算机视觉（OCR）、自动化测试与游戏 AI 决策研究交流使用，请自行承担使用风险。
@@ -238,7 +238,7 @@ AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 | 2x | 4 | 随从 | Frenzied Felwing | 狂乱魔翼 | 对敌方英雄造成伤害后减费，并能免费铺场 |
 | 1x | 5 | 随从 | Darkbishop Benedictus | 黑暗主教本尼迪塔斯 | 开局进入暗影形态（起手必换走） |
 
-> 查看程序解码后的完整卡组清单可执行：`onyx deck`
+> 查看程序解码后的完整卡组清单可执行：`hsonyx deck`
 
 ---
 
@@ -247,8 +247,8 @@ AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 ### 1. macOS
 
 ```bash
-git clone https://github.com/carrot2333/Onyx.git
-cd Onyx
+git clone https://github.com/carrot2333/HsOnyx.git
+cd HsOnyx
 chmod +x scripts/setup_mac.sh
 ./scripts/setup_mac.sh
 ```
@@ -261,8 +261,8 @@ chmod +x scripts/setup_mac.sh
 ### 2. Windows
 
 ```bat
-git clone https://github.com/carrot2333/Onyx.git
-cd Onyx
+git clone https://github.com/carrot2333/HsOnyx.git
+cd HsOnyx
 scripts\setup_windows.bat
 ```
 
@@ -278,27 +278,27 @@ scripts\setup_windows.bat
    - Windows: `.venv\Scripts\activate.bat`
 3. 验证套牌解码：
    ```bash
-   onyx deck
+   hsonyx deck
    ```
 
 4. 生成校准叠图（建议第一次使用时先检查 ROI 框是否对准按钮、手牌与法力）：
    ```bash
-   onyx calibrate -o debug_captures/calibration.png
+   hsonyx calibrate -o debug_captures/calibration.png
    ```
 
 5. **试运行模式（Dry Run，不实际移动鼠标）**：
    ```bash
-   onyx run --dry-run -v
+   hsonyx run --dry-run -v
    ```
 
 6. **正式自动执行**：
    ```bash
-   onyx run
+   hsonyx run
    ```
 
-   - 限制游玩局数：`onyx run --max-games 10`
-   - 关闭自动重排下一局：`onyx run --no-requeue`
-   - 使用自定义配置文件：`onyx -c config/local_config.yaml run`
+   - 限制游玩局数：`hsonyx run --max-games 10`
+   - 关闭自动重排下一局：`hsonyx run --no-requeue`
+   - 使用自定义配置文件：`hsonyx -c config/local_config.yaml run`
 
 ### 紧急停止
 
@@ -332,14 +332,14 @@ GNU General Public License v3.0
 
 ## 繁體中文
 
-# Onyx — Hearthstone Shadow Priest OCR Assistant
+# HsOnyx — Hearthstone Shadow Priest OCR Assistant
 
 跨平台（**Windows & macOS**）的《爐石戰記》**暗影牧（Shadow Priest）** OCR 識別與自動對戰輔助工具。
 
 > [!IMPORTANT]
 > **務必將暗影牧（Shadow Priest）卡組放在第 1 個卡組位置（選牌介面左上角第一位）！**
 >
-> 每局遊戲結束（勝利 / 戰敗）後，Onyx 會自動關閉結算畫面、返回選牌介面，並**固定選擇第 1 個卡組（Slot #1）點擊「開始」進行下一局**。
+> 每局遊戲結束（勝利 / 戰敗）後，HsOnyx 會自動關閉結算畫面、返回選牌介面，並**固定選擇第 1 個卡組（Slot #1）點擊「開始」進行下一局**。
 
 > [!WARNING]
 > 自動化操作遊戲可能違反暴雪《爐石戰記》服務條款並有帳號停權風險。本專案僅供電腦視覺（OCR）、自動化測試與遊戲 AI 決策研究交流使用，請自行承擔使用風險。
@@ -398,7 +398,7 @@ AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 | 2x | 4 | Minion | Frenzied Felwing | 狂亂魔翼 | 對敵方英雄造成傷害減費後免費鋪場 |
 | 1x | 5 | Minion | Darkbishop Benedictus | 黑暗主教本尼迪塔斯 | 開局進入暗影形態（起手必換走） |
 
-> 查看程式解碼後的完整卡組清單可執行：`onyx deck`
+> 查看程式解碼後的完整卡組清單可執行：`hsonyx deck`
 
 ---
 
@@ -407,8 +407,8 @@ AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 ### 1. macOS
 
 ```bash
-git clone https://github.com/carrot2333/Onyx.git
-cd Onyx
+git clone https://github.com/carrot2333/HsOnyx.git
+cd HsOnyx
 chmod +x scripts/setup_mac.sh
 ./scripts/setup_mac.sh
 ```
@@ -421,8 +421,8 @@ chmod +x scripts/setup_mac.sh
 ### 2. Windows
 
 ```bat
-git clone https://github.com/carrot2333/Onyx.git
-cd Onyx
+git clone https://github.com/carrot2333/HsOnyx.git
+cd HsOnyx
 scripts\setup_windows.bat
 ```
 
@@ -438,27 +438,27 @@ scripts\setup_windows.bat
    - Windows: `.venv\Scripts\activate.bat`
 3. 驗證卡組解碼：
    ```bash
-   onyx deck
+   hsonyx deck
    ```
 
 4. 產生校準疊圖（建議第一次使用先檢查 ROI 框是否對準按鈕、手牌與法力）：
    ```bash
-   onyx calibrate -o debug_captures/calibration.png
+   hsonyx calibrate -o debug_captures/calibration.png
    ```
 
 5. **試跑模式（Dry Run，不實際移動滑鼠）**：
    ```bash
-   onyx run --dry-run -v
+   hsonyx run --dry-run -v
    ```
 
 6. **正式自動執行**：
    ```bash
-   onyx run
+   hsonyx run
    ```
 
-   - 限制遊玩局數：`onyx run --max-games 10`
-   - 關閉自動重排下一局：`onyx run --no-requeue`
-   - 使用自訂設定檔：`onyx -c config/local_config.yaml run`
+   - 限制遊玩局數：`hsonyx run --max-games 10`
+   - 關閉自動重排下一局：`hsonyx run --no-requeue`
+   - 使用自訂設定檔：`hsonyx -c config/local_config.yaml run`
 
 ### 緊急停止
 

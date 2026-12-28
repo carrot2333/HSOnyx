@@ -5,10 +5,10 @@ from __future__ import annotations
 import logging
 import time
 
-from onyx.config import ControlConfig
-from onyx.control.window import WindowBounds
-from onyx.models import Action, ActionType
-from onyx.vision.layout import HearthstoneLayout
+from hsonyx.config import ControlConfig
+from hsonyx.control.window import WindowBounds
+from hsonyx.models import Action, ActionType
+from hsonyx.vision.layout import HearthstoneLayout
 
 logger = logging.getLogger(__name__)
 

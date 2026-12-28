@@ -1,7 +1,7 @@
 """Tests for Hearthstone deckstring decoding, Shadow Priest card DB, and fuzzy OCR matching."""
 
-from onyx.deck import SHADOW_PRIEST_DECKSTRING, CardDatabase, decode_deckstring
-from onyx.models import CardType
+from hsonyx.deck import SHADOW_PRIEST_DECKSTRING, CardDatabase, decode_deckstring
+from hsonyx.models import CardType
 
 
 def test_decode_shadow_priest_deckstring():

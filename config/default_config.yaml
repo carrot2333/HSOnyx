@@ -1,4 +1,4 @@
-# Onyx default configuration
+# HsOnyx default configuration
 # All coordinates in vision/layout.py are normalized (0.0 .. 1.0) against the Hearthstone client window.
 
 deck:

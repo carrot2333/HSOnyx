@@ -63,7 +63,7 @@ class StrategyConfig:
 
 
 @dataclass
-class OnyxConfig:
+class HsOnyxConfig:
     deck: DeckConfig = field(default_factory=DeckConfig)
     ocr: OCRConfig = field(default_factory=OCRConfig)
     control: ControlConfig = field(default_factory=ControlConfig)
@@ -71,7 +71,7 @@ class OnyxConfig:
     strategy: StrategyConfig = field(default_factory=StrategyConfig)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> OnyxConfig:
+    def from_dict(cls, data: dict[str, Any]) -> HsOnyxConfig:
         cfg = cls()
         if "deck" in data:
             cfg.deck = DeckConfig(**{k: v for k, v in data["deck"].items() if k in DeckConfig.__dataclass_fields__})
@@ -90,7 +90,7 @@ class OnyxConfig:
         return cfg
 
     @classmethod
-    def load(cls, path: str | Path | None = None) -> OnyxConfig:
+    def load(cls, path: str | Path | None = None) -> HsOnyxConfig:
         if path is None:
             default_path = Path(__file__).resolve().parents[2] / "config" / "default_config.yaml"
             if not default_path.exists():

@@ -1,13 +1,13 @@
-"""Tests for the OnyxBot state machine: Game Over -> Select Deck Slot #1 -> Play."""
+"""Tests for the HsOnyxBot state machine: Game Over -> Select Deck Slot #1 -> Play."""
 
 import numpy as np
 
-from onyx.config import OnyxConfig
-from onyx.control.window import WindowBounds
-from onyx.engine.bot import OnyxBot
-from onyx.models import Action, ActionType, GamePhase
-from onyx.ocr.engine import NullOCREngine, OCREngine, OCRResult
-from onyx.vision.layout import HearthstoneLayout
+from hsonyx.config import HsOnyxConfig
+from hsonyx.control.window import WindowBounds
+from hsonyx.engine.bot import HsOnyxBot
+from hsonyx.models import Action, ActionType, GamePhase
+from hsonyx.ocr.engine import NullOCREngine, OCREngine, OCRResult
+from hsonyx.vision.layout import HearthstoneLayout
 
 
 class FakeOCR(OCREngine):
@@ -44,7 +44,7 @@ class RecordingController:
 
 
 def test_game_over_dismisses_then_selects_slot_1():
-    cfg = OnyxConfig()
+    cfg = HsOnyxConfig()
     cfg.control.dry_run = True
     cfg.ocr.hover_to_inspect = False
     cfg.loop.game_over_dismiss_delay_sec = 0.0
@@ -54,7 +54,7 @@ def test_game_over_dismisses_then_selects_slot_1():
     fake_ocr = FakeOCR("Victory!")
     capturer = FakeCapturer(blank)
     ctrl = RecordingController()
-    bot = OnyxBot(cfg, capturer=capturer, ocr=fake_ocr, controller=ctrl)
+    bot = HsOnyxBot(cfg, capturer=capturer, ocr=fake_ocr, controller=ctrl)
 
     # Step 1: Game Over detected -> dismiss overlay & increment games_completed
     state1, action1 = bot.step()
@@ -72,7 +72,7 @@ def test_game_over_dismisses_then_selects_slot_1():
 
 
 def test_max_games_stops_at_deck_select():
-    cfg = OnyxConfig()
+    cfg = HsOnyxConfig()
     cfg.control.dry_run = True
     cfg.ocr.hover_to_inspect = False
     cfg.loop.game_over_dismiss_delay_sec = 0.0
@@ -80,7 +80,7 @@ def test_max_games_stops_at_deck_select():
 
     blank = np.zeros((720, 1280, 3), dtype=np.uint8)
     fake_ocr = FakeOCR("Defeat")
-    bot = OnyxBot(cfg, capturer=FakeCapturer(blank), ocr=fake_ocr, controller=RecordingController())
+    bot = HsOnyxBot(cfg, capturer=FakeCapturer(blank), ocr=fake_ocr, controller=RecordingController())
 
     bot.step()
     assert bot.games_completed == 1
@@ -93,11 +93,11 @@ def test_max_games_stops_at_deck_select():
 
 
 def test_null_ocr_does_not_crash():
-    cfg = OnyxConfig()
+    cfg = HsOnyxConfig()
     cfg.control.dry_run = True
     cfg.ocr.hover_to_inspect = False
     blank = np.zeros((720, 1280, 3), dtype=np.uint8)
-    bot = OnyxBot(cfg, capturer=FakeCapturer(blank), ocr=NullOCREngine(), controller=RecordingController())
+    bot = HsOnyxBot(cfg, capturer=FakeCapturer(blank), ocr=NullOCREngine(), controller=RecordingController())
     state, action = bot.step()
     assert state.phase == GamePhase.UNKNOWN
     assert action.action_type == ActionType.WAIT

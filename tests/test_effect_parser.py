@@ -1,6 +1,6 @@
 """Tests for OCR card effect extraction."""
 
-from onyx.ocr.effect_parser import parse_card_effect
+from hsonyx.ocr.effect_parser import parse_card_effect
 
 
 def test_parse_cathedral_effect_en():

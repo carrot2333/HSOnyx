@@ -3,9 +3,9 @@ requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "onyx-hs"
-version = "0.1.0"
-description = "Cross-platform (Windows & macOS) OCR-powered Hearthstone Shadow Priest automation assistant"
+name = "hsonyx"
+version = "0.2.0"
+description = "HsOnyx: Cross-platform (Windows & macOS) OCR-powered Hearthstone Shadow Priest automation assistant"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-only" }
@@ -42,7 +42,7 @@ dev = [
 ]
 
 [project.scripts]
-onyx = "onyx.main:main"
+hsonyx = "hsonyx.main:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

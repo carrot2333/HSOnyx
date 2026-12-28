@@ -1,6 +1,6 @@
 """Tests for normalized layout mapping across Windows & macOS resolutions."""
 
-from onyx.vision.layout import HearthstoneLayout
+from hsonyx.vision.layout import HearthstoneLayout
 
 
 def test_deck_slot_1_is_top_left_first():

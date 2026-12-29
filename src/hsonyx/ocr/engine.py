@@ -99,11 +99,16 @@ class OCREngine(ABC):
         return joined, avg_conf
 
     def read_number(self, image: np.ndarray, retry_invert: bool = True) -> int | None:
-        pre = preprocess_for_ocr(image, upscale=3.0)
+        if image.size == 0:
+            return None
+        # Keep upscale bounded so Retina 2x crops aren't blown up past ~220px
+        max_side = max(image.shape[:2])
+        upscale = min(3.0, max(1.0, 180.0 / max(1, max_side)))
+        pre = preprocess_for_ocr(image, upscale=upscale)
         text, _ = self.read_joined(pre)
         val = extract_first_int(text)
         if val is None and retry_invert:
-            text_inv, _ = self.read_joined(preprocess_for_ocr(image, upscale=3.0, invert=True))
+            text_inv, _ = self.read_joined(preprocess_for_ocr(image, upscale=upscale, invert=True))
             val = extract_first_int(text_inv)
         return val
 
@@ -126,7 +131,12 @@ class RapidOCREngine(OCREngine):
     def read_text(self, image: np.ndarray) -> list[OCRResult]:
         if image.size == 0:
             return []
-        raw, _ = self._engine(image)
+        # Hearthstone UI and card text are always horizontal upright (0°);
+        # disabling the angle classifier speeds up every OCR pass cleanly.
+        try:
+            raw, _ = self._engine(image, use_cls=False)
+        except TypeError:
+            raw, _ = self._engine(image)
         if not raw:
             return []
         results: list[OCRResult] = []

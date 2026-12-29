@@ -62,6 +62,10 @@ class PhaseDetector:
 
     def __init__(self, ocr: OCREngine) -> None:
         self.ocr = ocr
+        # Set True for one step after playing Dark Deacon (or other Discover/
+        # Choose One cards) so normal turns skip the expensive ~330-530ms
+        # CHOOSE_BANNER_ROI OCR completely.
+        self.expect_choose_one: bool = False
 
     def _game_over_verdict(self, frame: np.ndarray) -> bool:
         go_text, _ = self.ocr.read_joined(
@@ -76,19 +80,21 @@ class PhaseDetector:
     def _is_mulligan_screen(self, frame: np.ndarray) -> bool:
         """OCR the mulligan Confirm button + banner for opening-hand keywords.
 
-        Real client (zh-TW): button text is 確定 (not 確認) and the banner
-        reads 起手的手牌 / 保留或更換卡牌 — both missed by the old keywords.
+        Short-circuits on the Confirm button text (1 OCR call) before
+        touching the banner crop.
         """
         mull_text, _ = self.ocr.read_joined(
             HearthstoneLayout.MULLIGAN_CONFIRM_ROI.crop(frame), min_confidence=0.4
         )
+        if any(
+            kw in mull_text.lower() or kw in mull_text
+            for kw in ("confirm", "確認", "确认", "確定", "确定")
+        ):
+            return True
         mull_banner, _ = self.ocr.read_joined(
             HearthstoneLayout.MULLIGAN_BANNER_ROI.crop(frame), min_confidence=0.4
         )
         return any(
-            kw in mull_text.lower() or kw in mull_text
-            for kw in ("confirm", "確認", "确认", "確定", "确定")
-        ) or any(
             kw in mull_banner.lower() or kw in mull_banner
             for kw in (
                 "starting hand", "opening hand", "mulligan", "起手的手牌", "起手牌", "起始手牌",
@@ -118,13 +124,14 @@ class PhaseDetector:
             )
         )
 
-    def _player_turn_or_choose(self, frame: np.ndarray) -> GamePhase:
-        choose_text, _ = self.ocr.read_joined(HearthstoneLayout.CHOOSE_BANNER_ROI.crop(frame))
-        if any(
-            kw in choose_text.lower() or kw in choose_text
-            for kw in ("choose one", "discover", "choose", "發現", "发现", "選擇", "选择")
-        ):
-            return GamePhase.CHOOSE_ONE
+    def _player_turn_or_choose(self, frame: np.ndarray, frame_sat: float = 100.0) -> GamePhase:
+        if self.expect_choose_one or frame_sat < 60.0:
+            choose_text, _ = self.ocr.read_joined(HearthstoneLayout.CHOOSE_BANNER_ROI.crop(frame))
+            if any(
+                kw in choose_text.lower() or kw in choose_text
+                for kw in ("choose one", "discover", "choose", "發現", "发现", "選擇", "选择")
+            ):
+                return GamePhase.CHOOSE_ONE
         return GamePhase.PLAYER_TURN
 
     def detect(self, frame: np.ndarray) -> GamePhase:
@@ -148,7 +155,16 @@ class PhaseDetector:
             small = frame[::8, ::8]
         frame_sat = float(np.mean(bgr_to_hsv_ocv(small)[:, :, 1])) if small.size else 0.0
 
-        # 1a. Greyed-out / darkened end screens (victory, defeat, rank shield,
+        # 1a. Mulligan blue-button pre-check runs BEFORE the 3 Game Over OCRs:
+        # mulligan dims the board slightly (sat often < 45), so checking this
+        # first drops mulligan detection from 5-10 OCR calls to 1 OCR call!
+        confirm_blue = hsv_ratio(
+            HearthstoneLayout.MULLIGAN_CONFIRM_ROI.crop(frame), (95, 90, 90), (130, 255, 255)
+        )
+        if confirm_blue > 0.25 and self._is_mulligan_screen(frame):
+            return GamePhase.MULLIGAN
+
+        # 1b. Greyed-out / darkened end screens (victory, defeat, rank shield,
         # click-to-continue): check game-over OCR immediately before anything
         # else so post-game screens dismiss quickly instead of falling through.
         if frame_sat < 45.0:
@@ -169,32 +185,14 @@ class PhaseDetector:
             ):
                 return GamePhase.GAME_OVER
 
-        # 2. End Turn button colour (cheap). Measured on the real client:
-        # tight button ROI green+yellow ≈ 0.66 on your turn. On saturated
-        # active-game frames this skips GAME_OVER OCR on every single turn
-        # step — major speedup for playing multiple cards per turn.
+        # 2. End Turn button colour (cheap, ZERO OCR on normal player turns!).
+        # Lower hue 12 catches warm gold/amber END TURN and rope-lit buttons too.
         end_turn_crop = HearthstoneLayout.END_TURN_BTN_ROI.crop(frame)
         green_ratio = hsv_ratio(end_turn_crop, (35, 90, 90), (85, 255, 255))
-        yellow_ratio = hsv_ratio(end_turn_crop, (16, 110, 130), (35, 255, 255))
+        yellow_ratio = hsv_ratio(end_turn_crop, (12, 110, 125), (35, 255, 255))
         lime_ratio = green_ratio + yellow_ratio
-        if lime_ratio > 0.38:
-            # Strong your-turn signal. The tight ROI sits right of the
-            # rightmost mulligan card, so card art cannot fake this —
-            # safe to skip the mulligan and game-over OCRs on the fast path.
-            return self._player_turn_or_choose(frame)
-
-        # 3. Mulligan pre-check (cheap colour): the glowing blue 確定
-        # button fills the confirm ROI on the mulligan screen (measured
-        # blue ratio 0.48 vs 0.15 on a player-turn frame). Only then run
-        # the mulligan OCRs. NOTE: the End Turn button is PRESENT but
-        # greyed-out behind the mulligan cards (lime ≈ 0.0 measured), so
-        # its readable 結束回合 text must NOT be taken as player turn —
-        # that was why the bot never selected cards at the opening hand.
-        confirm_blue = hsv_ratio(
-            HearthstoneLayout.MULLIGAN_CONFIRM_ROI.crop(frame), (95, 90, 90), (130, 255, 255)
-        )
-        if confirm_blue > 0.25 and self._is_mulligan_screen(frame):
-            return GamePhase.MULLIGAN
+        if lime_ratio > 0.35:
+            return self._player_turn_or_choose(frame, frame_sat=frame_sat)
 
         # 4. Deck-select fast path: ONE OCR call on the Play-button ROI for
         # 開始 / Play (skipped game-over OCR on saturated frames so script
@@ -248,10 +246,10 @@ class PhaseDetector:
             for kw in ("enemy turn", "敵方回合", "敌方回合", "对手回合", "對手回合", "对方回合")
         ):
             return GamePhase.OPPONENT_TURN
-        if lime_ratio > 0.15 and any(
+        if lime_ratio > 0.10 and any(
             kw in btn_low or kw in btn_text for kw in ("end turn", "結束回合", "结束回合")
         ):
-            return self._player_turn_or_choose(frame)
+            return self._player_turn_or_choose(frame, frame_sat=frame_sat)
         # Tolerant fallbacks: OCR often drops the first glyph (measured:
         # 敵方回合 -> 方回合). A bare 回合 with a grey (inactive) button
         # is the opponent's button; with a lime button it is ours — but
@@ -260,7 +258,7 @@ class PhaseDetector:
         if "方回合" in btn_text:
             return GamePhase.OPPONENT_TURN
         if "回合" in btn_text:
-            return self._player_turn_or_choose(frame) if lime_ratio > 0.15 else GamePhase.OPPONENT_TURN
+            return self._player_turn_or_choose(frame, frame_sat=frame_sat) if lime_ratio > 0.10 else GamePhase.OPPONENT_TURN
 
         # 7. Mulligan OCRs (unconditional fallback when the blue pre-check
         # missed, e.g. confirm button dimmed on another skin).
@@ -268,8 +266,8 @@ class PhaseDetector:
             return GamePhase.MULLIGAN
 
         # 8. Moderate End Turn colour.
-        if lime_ratio > 0.28:
-            return self._player_turn_or_choose(frame)
+        if lime_ratio > 0.25:
+            return self._player_turn_or_choose(frame, frame_sat=frame_sat)
 
         # 9. Queuing spinner ("Cancel" / "取消", or the 尋找對手 banner —
         # the saturated queue art otherwise falls through to the

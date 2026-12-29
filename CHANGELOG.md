@@ -6,6 +6,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 本專案所有重要變更皆記錄於此檔案。格式參考 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 
+## [0.3.2] - 2026-12-29
+
+### Fixed / 已修復
+
+- **Eliminated mulligan stall / 消除起手換牌久等**:
+  - Mulligan blue-button check now runs **before** the 3 Game Over OCRs (1 OCR call instead of 5–10 on dimmed mulligan screens); `_is_mulligan_screen` short-circuits immediately when the Confirm button matches `確定/確認/Confirm`.
+  - `_read_mulligan` now reads all 3–4 opening cards in **one horizontal strip OCR pass** (downscaled to max 900px), falling back to per-card OCR only for missed slots and dropping inverted cost-gem retry spam.
+  - Settle re-read (`0.35s`) only triggers when *all* opening cards failed to decode instead of stalling whenever one ornate cost digit missed.
+  - 起手換牌偵測移至結束畫面 OCR 之前、支援單次橫條 OCR 同時讀取全部起手牌，大幅縮短換牌等待時間。
+- **Eliminated in-turn rope burn / 消除局內燒繩不出牌**:
+  - `PhaseDetector` skips the expensive `CHOOSE_BANNER_ROI` OCR on normal turns (0 OCR calls for `PLAYER_TURN`!) and only runs it after playing `Dark Deacon`/unknown cards or on dimmed overlays (`frame_sat < 60`).
+  - Widened warm gold/amber End Turn hue (`16` → `12`, `lime_ratio` `0.38` → `0.35`, text gate `0.15` → `0.10`) so warm/rope-lit End Turn buttons are never misclassified as `OPPONENT_TURN`.
+  - `ScreenCapturer.grab()` caps captured frame width at `1520px` (cuts macOS Retina 2x / 4K OpenCV & HSV cost by 4x while keeping logical click coordinates unchanged).
+  - `RapidOCREngine` disables unnecessary angle classification (`use_cls=False`); `read_number` caps upscale to ~180px.
+  - Added full board-band pixel-diff caching, skipped phantom badge fallback OCRs when no digit or glow is present, downscaled `_preview_rect` diff mask to 640px, and added a 4.0s hover time budget in `_read_hand` so reading never stalls to the rope.
+  - Added per-step timing logs (`read=...ms, mana=..., hand=..., board=...`) for instant live diagnostics.
+
 ## [0.3.1] - 2026-12-29
 
 ### Fixed / 已修復

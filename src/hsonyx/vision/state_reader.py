@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from typing import Callable
 
 import numpy as np
@@ -48,6 +49,7 @@ class StateReader:
         self._prev_hand_order: list[tuple | None] = []
         self._hp_cache: dict[bool, tuple[np.ndarray, int]] = {}
         self._badge_cache: dict[tuple[bool, int], tuple[np.ndarray, tuple[int | None, int | None]]] = {}
+        self._board_band_cache: dict[bool, tuple[np.ndarray, list[BoardMinion]]] = {}
 
     def notify_card_played(self, card_index: int | None) -> None:
         """Optimistically pop a played card from the ordered hand cache."""
@@ -68,6 +70,7 @@ class StateReader:
         self._prev_hand_order = []
         self._hp_cache = {}
         self._badge_cache = {}
+        self._board_band_cache = {}
 
     @staticmethod
     def _crop_diff(a: np.ndarray, b: np.ndarray) -> float:
@@ -142,6 +145,7 @@ class StateReader:
             # Fresh turn: drop stale mid-turn pixel caches so HP/board/hand refresh cleanly
             self._badge_cache = {}
             self._hp_cache = {}
+            self._board_band_cache = {}
 
         # Read mana (e.g. "3/3"). On OCR failure NEVER report 0/0: that
         # made the AI believe it could play nothing and pass turn 1.
@@ -317,6 +321,15 @@ class StateReader:
         return [(cx, y_center) for cx in merged[: HearthstoneLayout.MAX_BOARD_SLOTS]]
 
     def _read_board_side(self, frame: np.ndarray, is_friendly: bool) -> list[BoardMinion]:
+        y_center = HearthstoneLayout.FRIENDLY_BOARD_Y if is_friendly else HearthstoneLayout.ENEMY_BOARD_Y
+        band_crop = NormRect(0.18, y_center - 0.065, 0.82, y_center + 0.065).crop(frame)
+        # Fast board-band thumbnail cache: if the whole side didn't change,
+        # skip contour detection and all badge OCRs completely.
+        band_thumb = band_crop[::4, ::4] if band_crop.size else band_crop
+        cached_band = self._board_band_cache.get(is_friendly)
+        if cached_band is not None and self._crop_diff(cached_band[0], band_thumb) < 3.5:
+            return list(cached_band[1])
+
         centers = self._detect_entity_centers(frame, is_friendly=is_friendly)
         entities: list[BoardMinion] = []
 
@@ -335,7 +348,7 @@ class StateReader:
             if cached_badge is not None and self._crop_diff(cached_badge[0], both_crop) < 5.0:
                 atk, hp = cached_badge[1]
             else:
-                atk, hp = self._read_board_badges(frame, cx, cy)
+                atk, hp = self._read_board_badges(frame, cx, cy, allow_fallback=green_glow > 0.04)
                 self._badge_cache[badge_key] = (both_crop.copy(), (atk, hp))
             # A real board entity always has at least one readable badge
             # (minion attack/health, location durability). Both unreadable
@@ -368,15 +381,18 @@ class StateReader:
                     location_open=is_location and green_glow > 0.045,
                 )
             )
+        if band_thumb.size:
+            self._board_band_cache[is_friendly] = (band_thumb.copy(), list(entities))
         return entities
 
     def _read_board_badges(
-        self, frame: np.ndarray, cx: float, cy: float
+        self, frame: np.ndarray, cx: float, cy: float, allow_fallback: bool = True
     ) -> tuple[int | None, int | None]:
         """Read attack/health badges in ONE OCR pass over a combined crop
-        (left number = attack, right number = health/durability), falling
-        back to per-badge reads for whichever side is missing. Halves the
-        badge OCR calls per board entity."""
+        (left number = attack, right number = health/durability). Only falls
+        back to per-badge reads when the combined pass found at least one
+        digit or the entity glows (prevents phantom board decor from burning
+        3 OCR calls each)."""
         atk_roi = NormRect(max(0.0, cx - 0.042), cy + 0.02, cx - 0.008, min(1.0, cy + 0.078))
         hp_roi = NormRect(cx + 0.008, cy + 0.02, cx + 0.042, min(1.0, cy + 0.078))
         both_roi = NormRect(max(0.0, cx - 0.05), cy + 0.015, min(1.0, cx + 0.05), min(1.0, cy + 0.085))
@@ -401,6 +417,8 @@ class StateReader:
                     atk = nums[0][1]
                 elif nums[0][0] > 0.6:
                     hp = nums[0][1]
+        if atk is None and hp is None and not allow_fallback:
+            return None, None
         if atk is None:
             atk = self.ocr.read_number(atk_roi.crop(frame), retry_invert=False)
         if hp is None:
@@ -532,17 +550,24 @@ class StateReader:
         often split into two components by the card's narrow waist)."""
         if hover_frame is None or hover_frame.shape != frame.shape or cv2 is None:
             return None
-        diff = cv2.absdiff(frame, hover_frame)
+        H_orig, W_orig = frame.shape[:2]
+        # Downscale diff mask before morphology & connected components (~6x faster)
+        work_w = min(640, W_orig)
+        work_h = max(1, int(round(H_orig * (work_w / float(W_orig)))))
+        f_small = cv2.resize(frame, (work_w, work_h), interpolation=cv2.INTER_AREA) if W_orig > work_w else frame
+        h_small = cv2.resize(hover_frame, (work_w, work_h), interpolation=cv2.INTER_AREA) if W_orig > work_w else hover_frame
+        diff = cv2.absdiff(f_small, h_small)
         gray = cv2.cvtColor(diff, cv2.COLOR_BGR2GRAY)
         mask = (gray > 30).astype(np.uint8) * 255
-        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 15))
+        k_h = max(5, int(round(15 * (work_h / float(H_orig)))))
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, k_h))
         opened = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
         n, _labels, stats, _cent = cv2.connectedComponentsWithStats(opened, connectivity=8)
         if n <= 1:
             return None
         areas = stats[1:, cv2.CC_STAT_AREA]
         largest = int(areas.max())
-        if largest < frame.shape[0] * frame.shape[1] * 0.008:
+        if largest < work_h * work_w * 0.008:
             return None
         x1 = y1 = 10**9
         x2 = y2 = 0
@@ -552,13 +577,12 @@ class StateReader:
             x, y, w, h = stats[i, :4]
             x1, y1 = min(x1, x), min(y1, y)
             x2, y2 = max(x2, x + w), max(y2, y + h)
-        H, W = frame.shape[:2]
-        pad_x, pad_y = int(W * 0.02), int(H * 0.01)
+        pad_x, pad_y = int(work_w * 0.02), int(work_h * 0.01)
         return NormRect(
-            max(0.0, (x1 - pad_x) / W),
-            max(0.0, (y1 - pad_y) / H),
-            min(1.0, (x2 + pad_x) / W),
-            min(1.0, (y2 + pad_y) / H),
+            max(0.0, (x1 - pad_x) / work_w),
+            max(0.0, (y1 - pad_y) / work_h),
+            min(1.0, (x2 + pad_x) / work_w),
+            min(1.0, (y2 + pad_y) / work_h),
         )
 
     def _preview_anchor(self, frame: np.ndarray, hover_frame: np.ndarray) -> NormRect | None:
@@ -681,6 +705,7 @@ class StateReader:
         positions = HearthstoneLayout.hand_card_positions(count, fan_left, fan_right)
         hand: list[HandCard] = []
         new_order: list[tuple | None] = []
+        hover_deadline = time.monotonic() + 4.0  # hard cap so reading never burns the rope
 
         for idx, pos in enumerate(positions):
             # Check green playable outline around the card in the unhovered frame
@@ -712,8 +737,14 @@ class StateReader:
             if cached is not None:
                 card.card_info, card.mana_cost, card.name_raw, card.ocr_effect, card.confidence = cached
             # Hover to read the zoomed preview. Skip non-glowing cards
-            # (cannot be played right now) so we don't burn ~1-2s per card.
-            elif self.hover_to_inspect and hover_capture_fn is not None and (playable or green_glow > 0.045):
+            # (cannot be played right now) and respect hover_deadline so
+            # we immediately act instead of burning the turn rope.
+            elif (
+                self.hover_to_inspect
+                and hover_capture_fn is not None
+                and (playable or green_glow > 0.045)
+                and time.monotonic() < hover_deadline
+            ):
                 hover_frame = hover_capture_fn(pos)
                 anchor = self._preview_rect(frame, hover_frame) or self._preview_anchor(
                     frame, hover_frame
@@ -821,71 +852,87 @@ class StateReader:
     def _read_mulligan(
         self, frame: np.ndarray, toggled: set[int] | None = None
     ) -> list[HandCard]:
-        """Read each opening card with ONE OCR pass over the whole card.
-
-        Measured on the real mulligan screen: isolated title/gem crops
-        often detect nothing (small ornate text), while the full-card
-        crop yields cost digit (top-left), name plate (middle) and
-        effect lines together. Fallbacks: per-ROI title reads when the
-        full-card pass finds no name, and a gem read_number when the
-        cost digit was missed (the needle's '1' behaves exactly so).
-        """
+        """Read opening cards fast: ONE horizontal strip OCR pass covering all
+        cards first, falling back to per-card OCR only for any slot the strip
+        pass returned zero detections for (no inverted-gem retry spam)."""
         positions = HearthstoneLayout.mulligan_positions(self._estimate_mulligan_count(frame))
+        if not positions:
+            return []
+
+        # 1. Single horizontal strip OCR over all opening cards
+        strip_roi = NormRect(
+            max(0.0, positions[0][0] - 0.075),
+            max(0.0, positions[0][1] - 0.175),
+            min(1.0, positions[-1][0] + 0.075),
+            min(1.0, positions[0][1] + 0.175),
+        )
+        strip_crop = strip_roi.crop(frame)
+        strip_hits: dict[int, list[tuple[float, float, object]]] = {i: [] for i in range(len(positions))}
+        if strip_crop.size:
+            sh, sw = strip_crop.shape[:2]
+            ocr_strip = strip_crop
+            if cv2 is not None and sw > 900:
+                scale = 900.0 / float(sw)
+                ocr_strip = cv2.resize(
+                    strip_crop, (900, max(1, int(round(sh * scale)))), interpolation=cv2.INTER_AREA
+                )
+            oh, ow = ocr_strip.shape[:2]
+            for r in self.ocr.read_text(ocr_strip):
+                if r.confidence < self.min_confidence or not r.text.strip():
+                    continue
+                if r.bbox is None:
+                    continue
+                rx = strip_roi.x1 + ((r.bbox[0] + r.bbox[2]) / 2.0 / ow) * (strip_roi.x2 - strip_roi.x1)
+                ry = ((r.bbox[1] + r.bbox[3]) / 2.0 / oh)
+                # Assign detection to nearest card within half-card width
+                best_i = min(range(len(positions)), key=lambda i: abs(positions[i][0] - rx))
+                if abs(positions[best_i][0] - rx) <= 0.08:
+                    # Local fx inside that card's NormRect(cx-0.068 .. cx+0.068)
+                    local_fx = (rx - (positions[best_i][0] - 0.068)) / 0.136
+                    strip_hits[best_i].append((local_fx, ry, r))
 
         cards: list[HandCard] = []
-        sat_values: list[float] = []
         for idx, (cx, cy) in enumerate(positions):
-            card_roi = NormRect(cx - 0.068, cy - 0.175, cx + 0.068, cy + 0.175)
-            crop = card_roi.crop(frame)
-            sat_values.append(
-                float(np.mean(bgr_to_hsv_ocv(crop)[:, :, 1])) if crop.size else 0.0
-            )
-            results = [
-                r for r in self.ocr.read_text(crop)
-                if r.confidence >= self.min_confidence and r.text.strip()
-            ] if crop.size else []
-            h_px, w_px = crop.shape[:2] if crop.size else (1, 1)
+            hits = strip_hits[idx]
+            if not hits:
+                # Per-card fallback only when strip gave nothing for this slot
+                card_roi = NormRect(cx - 0.068, cy - 0.175, cx + 0.068, cy + 0.175)
+                crop = card_roi.crop(frame)
+                if crop.size:
+                    ch, cw = crop.shape[:2]
+                    for r in self.ocr.read_text(crop):
+                        if r.confidence < self.min_confidence or not r.text.strip():
+                            continue
+                        if r.bbox is None:
+                            fx, fy = 0.5, 0.5
+                        else:
+                            fx = (r.bbox[0] + r.bbox[2]) / 2.0 / cw
+                            fy = (r.bbox[1] + r.bbox[3]) / 2.0 / ch
+                        hits.append((fx, fy, r))
 
-            def frac(r) -> tuple[float, float]:
-                if r.bbox is None:
-                    return 0.5, 0.5
-                return ((r.bbox[0] + r.bbox[2]) / 2 / w_px, (r.bbox[1] + r.bbox[3]) / 2 / h_px)
-
-            # Cost gem: bare integer in the card's top-left quadrant.
-            # (Attack/durability badges sit bottom-left/right — excluded.)
             cost_val: int | None = None
-            for r in results:
-                fx, fy = frac(r)
+            for fx, fy, r in hits:
                 if fx < 0.32 and fy < 0.22:
                     v = extract_first_int(r.text)
                     if v is not None and len(r.text.strip()) <= 3:
                         cost_val = v
                         break
-            # Title: ONLY detections in the name-plate band may match.
-            # A global pass once matched Miracle Salesman's effect text
-            # ("…蛇油") as the card Snake Oil and tossed a premium keep.
-            # Measured plate centre fy≈0.57 (effect lines start ≈0.73),
-            # so the band is (0.35, 0.65) — a tighter (.., 0.55) band
-            # cut the plate out entirely on real frames.
+
             title, conf, matched, score = "", 0.0, None, 0.0
-            for r in results:
-                _, fy = frac(r)
+            for _, fy, r in hits:
                 if not (0.35 <= fy <= 0.65):
                     continue
                 m, s = self.card_db.match_card(r.text, threshold=self.fuzzy_threshold)
                 if s > score:
                     title, conf, matched, score = r.text, r.confidence, m, s
             effect_text = " ".join(
-                r.text.strip() for r in results if frac(r)[1] >= 0.55 and r.text.strip() != title
+                r.text.strip() for _, fy, r in hits if fy >= 0.55 and r.text.strip() != title
             )
-            # No title-ROI fallback: isolated name-plate crops measured
-            # empty on every real mulligan card (ornate small text), so
-            # they only burned OCR time. An unmatched title with a known
-            # gem cost is still decided correctly by cost (e.g. a 5-cost
-            # unknown opening card is tossed).
-            if cost_val is None:
+            # Single fast (no-invert-retry) gem fallback only if cost AND title both missed
+            if cost_val is None and matched is None:
                 cost_val = self.ocr.read_number(
-                    NormRect(cx - 0.078, cy - 0.165, cx - 0.038, cy - 0.095).crop(frame)
+                    NormRect(cx - 0.078, cy - 0.165, cx - 0.038, cy - 0.095).crop(frame),
+                    retry_invert=False,
                 )
             cards.append(
                 HandCard(
@@ -899,10 +946,6 @@ class StateReader:
                     confidence=max(conf, score / 100.0) if matched else conf,
                 )
             )
-        # NOTE: saturation-based selected detection was removed — it
-        # false-flagged naturally dark cards as selected (live probe:
-        # an unselected dark card was skipped by the toggle logic).
-        # Our own click history this mulligan (toggled) is authoritative.
         if toggled:
             for card in cards:
                 if card.index in toggled:

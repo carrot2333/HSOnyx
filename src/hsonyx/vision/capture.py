@@ -10,7 +10,17 @@ from PIL import Image
 
 from hsonyx.control.window import WindowBounds, find_hearthstone_window
 
+try:
+    import cv2
+except ImportError:  # pragma: no cover
+    cv2 = None  # type: ignore[assignment]
+
 logger = logging.getLogger(__name__)
+
+# Cap captured frame width so macOS Retina 2x (3024px) or 4K captures don't
+# quadruple OpenCV/HSV/absdiff/OCR work. All layout coordinates are normalized
+# [0..1] and WindowBounds stays in logical coordinates for mouse control.
+MAX_FRAME_WIDTH = 1520
 
 
 class ScreenCapturer:
@@ -63,7 +73,19 @@ class ScreenCapturer:
         raw = sct.grab(region)
         img = np.array(raw, dtype=np.uint8)
         # mss returns BGRA; drop alpha channel to obtain BGR
-        return img[:, :, :3].copy(), bounds
+        bgr = img[:, :, :3].copy()
+        h, w = bgr.shape[:2]
+        if w > MAX_FRAME_WIDTH:
+            scale = MAX_FRAME_WIDTH / float(w)
+            new_w = MAX_FRAME_WIDTH
+            new_h = max(1, int(round(h * scale)))
+            if cv2 is not None:
+                bgr = cv2.resize(bgr, (new_w, new_h), interpolation=cv2.INTER_AREA)
+            else:
+                bgr = np.array(
+                    Image.fromarray(bgr[:, :, ::-1]).resize((new_w, new_h), resample=Image.BILINEAR)
+                )[:, :, ::-1].copy()
+        return bgr, bounds
 
     @staticmethod
     def save(image: np.ndarray, path: str | Path) -> Path:

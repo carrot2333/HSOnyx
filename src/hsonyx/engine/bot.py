@@ -90,6 +90,12 @@ class HSOnyxBot:
         elif action.action_type == ActionType.PLAY_CARD and action.card_index is not None:
             played = next((c for c in state.hand if c.index == action.card_index), None)
             if played:
+                if (
+                    played.card_info is None
+                    or played.card_info.name_en == "Dark Deacon"
+                ):
+                    # Check CHOOSE_BANNER_ROI on the next step for C'Thun/Discover choices
+                    self.state_reader.phase_detector.expect_choose_one = True
                 eff = played.effective_effect
                 if eff.draw_cards > 0 or eff.resurrect_friendly_minions > 0:
                     # Hand gains new card(s); re-read cleanly on next step.
@@ -145,6 +151,7 @@ class HSOnyxBot:
                 time.sleep(0.9)
                 if hearthstone_window_on_screen(self.cfg.control.window_title) is not False:
                     break
+        t_step = time.monotonic()
         frame, bounds = self.capturer.grab()
 
         def _hover_capture(norm_pos: tuple[float, float]):
@@ -159,18 +166,20 @@ class HSOnyxBot:
             hover_capture_fn=hover_fn,
             previous_state=self.prev_state,
         )
-        # First mulligan sighting may be mid deal-animation (cards flying
-        # in, OCR garbled — once misread as a different card entirely).
-        # Let it settle and re-read a clean frame before clicking.
+        # Clear one-shot Discover/Choose check after the frame right after playing it
+        self.state_reader.phase_detector.expect_choose_one = False
+        # First mulligan sighting may be mid deal-animation (cards still
+        # flying in so NONE of the cards decoded). Re-read once quickly
+        # only when every option looks unreadable — avoid stalling when
+        # cards already decoded cleanly.
         if (
             state.phase == GamePhase.MULLIGAN
             and (self.prev_state is None or self.prev_state.phase != GamePhase.MULLIGAN)
-            and any(c.effective_cost >= 99 for c in state.mulligan_options)
+            and state.mulligan_options
+            and all(c.effective_cost >= 99 and c.card_info is None for c in state.mulligan_options)
         ):
-            # Only re-read when the first read looks garbled (a card with
-            # unknown cost): a clean first read clicks immediately.
-            logger.info("Mulligan just appeared; waiting for deal animation to settle, then re-reading.")
-            time.sleep(0.6)
+            logger.info("Mulligan cards unreadable (likely mid-animation); waiting 0.35s to re-read.")
+            time.sleep(0.35)
             frame, bounds = self.capturer.grab()
             settled = self.state_reader.read_state(
                 frame,
@@ -180,16 +189,21 @@ class HSOnyxBot:
             if settled.phase == GamePhase.MULLIGAN:
                 state = settled
             else:
-                # NEVER discard a valid mulligan read for a worse second
-                # read (transition frame / user switched Space mid-read):
-                # that looped forever — settle → UNKNOWN → settle → …
-                # without ever clicking, until the mulligan timer expired.
                 logger.warning(
                     "Settle re-read returned %s; keeping the first mulligan read.", settled.phase.value
                 )
+        read_ms = (time.monotonic() - t_step) * 1000.0
+        playable_cnt = sum(1 for c in state.hand if c.playable)
         logger.info(
-            "Detected phase: %s (window '%s' %dx%d @%d,%d)",
+            "Phase=%s (read=%.0fms, mana=%d/%d, hand=%d/%d playable, board=%d/%d, win='%s' %dx%d @%d,%d)",
             state.phase.value,
+            read_ms,
+            state.mana_available,
+            state.mana_max,
+            playable_cnt,
+            len(state.hand),
+            len(state.friendly_board),
+            len(state.enemy_board),
             bounds.title,
             bounds.width,
             bounds.height,

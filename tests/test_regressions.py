@@ -989,8 +989,8 @@ def test_player_turn_fast_path_skips_game_over_ocr():
     frame[y1:y2, x1:x2] = (0, 255, 0)  # lime End Turn button
     ocr = _CountingOCR()
     assert PhaseDetector(ocr).detect(frame) == GamePhase.PLAYER_TURN
-    # Only CHOOSE_BANNER check runs; GAME_OVER OCR is skipped on saturated turns.
-    assert ocr.calls == 1
+    # Zero OCR calls on normal saturated player turns (skips GAME_OVER + CHOOSE_BANNER)!
+    assert ocr.calls == 0
 
 
 def test_deck_select_fast_path_uses_single_ocr_call():
@@ -1038,4 +1038,129 @@ def test_v031_timing_defaults_are_crisp():
     assert cfg.control.action_delay_sec <= 0.15
     assert cfg.loop.poll_interval_sec <= 0.25
     assert cfg.loop.game_over_dismiss_delay_sec <= 0.4
+
+
+# --- v0.3.2 regressions: mulligan single-pass OCR & rope-burn elimination ---
+
+
+def test_mulligan_blue_confirm_beats_desaturated_game_over_ocrs():
+    # Dimmed mulligan screen (sat < 45) must hit MULLIGAN in 1 OCR call
+    # without wasting 3 Game Over OCR calls first.
+    class _CountingMullOCR(OCREngine):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def read_text(self, image: np.ndarray) -> list[OCRResult]:
+            self.calls += 1
+            x1, y1, x2, y2 = HearthstoneLayout.MULLIGAN_CONFIRM_ROI.to_pixels(1280, 720)
+            if image.shape[1] == x2 - x1 and image.shape[0] == y2 - y1:
+                return [OCRResult(text="確定", confidence=0.95)]
+            return []
+
+    frame = np.full((720, 1280, 3), 60, dtype=np.uint8)  # dark desaturated board
+    x1, y1, x2, y2 = HearthstoneLayout.MULLIGAN_CONFIRM_ROI.to_pixels(1280, 720)
+    frame[y1:y2, x1:x2] = (255, 100, 0)  # glowing blue Confirm button
+    ocr = _CountingMullOCR()
+    assert PhaseDetector(ocr).detect(frame) == GamePhase.MULLIGAN
+    assert ocr.calls == 1
+
+
+def test_mulligan_strip_ocr_reads_all_cards_in_single_call():
+    class _StripOCR(OCREngine):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def read_text(self, image: np.ndarray) -> list[OCRResult]:
+            self.calls += 1
+            w, h = image.shape[1], image.shape[0]
+            # 3 cards centred across strip (approx 15%, 50%, 85% width)
+            return [
+                OCRResult(text="1", confidence=0.95, bbox=(int(w * 0.05), int(h * 0.05), int(w * 0.10), int(h * 0.15))),
+                OCRResult(text="暗影炸彈手", confidence=0.95, bbox=(int(w * 0.07), int(h * 0.45), int(w * 0.23), int(h * 0.55))),
+                OCRResult(text="2", confidence=0.95, bbox=(int(w * 0.40), int(h * 0.05), int(w * 0.45), int(h * 0.15))),
+                OCRResult(text="虛觸侍從", confidence=0.95, bbox=(int(w * 0.42), int(h * 0.45), int(w * 0.58), int(h * 0.55))),
+                OCRResult(text="5", confidence=0.95, bbox=(int(w * 0.74), int(h * 0.05), int(w * 0.79), int(h * 0.15))),
+                OCRResult(text="黑暗主教本尼迪塔斯", confidence=0.95, bbox=(int(w * 0.76), int(h * 0.45), int(w * 0.94), int(h * 0.55))),
+            ]
+
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    for cx in (0.30, 0.505, 0.71):
+        x0 = int((cx - 0.065) * 1280)
+        frame[int(0.30 * 720):int(0.62 * 720), x0:x0 + int(0.13 * 1280)] = (200, 200, 200)
+    ocr = _StripOCR()
+    reader = StateReader(ocr=ocr, card_db=DB)
+    opts = reader._read_mulligan(frame)
+    assert ocr.calls == 1
+    assert [c.card_info.name_en if c.card_info else None for c in opts] == [
+        "Shadowbomber",
+        "Voidtouched Attendant",
+        "Darkbishop Benedictus",
+    ]
+
+
+def test_warm_gold_end_turn_button_detected_as_player_turn():
+    # Warm gold/amber (rope-lit) End Turn button must still be PLAYER_TURN
+    frame = np.full((720, 1280, 3), (80, 120, 180), dtype=np.uint8)
+    x1, y1, x2, y2 = HearthstoneLayout.END_TURN_BTN_ROI.to_pixels(1280, 720)
+    # BGR for warm orange-gold (~HSV hue 14)
+    frame[y1:y2, x1:x2] = (20, 130, 250)
+    assert PhaseDetector(NullOCREngine()).detect(frame) == GamePhase.PLAYER_TURN
+
+
+def test_expect_choose_one_triggers_discover_check():
+    class _DiscoverOCR(OCREngine):
+        def read_text(self, image: np.ndarray) -> list[OCRResult]:
+            x1, y1, x2, y2 = HearthstoneLayout.CHOOSE_BANNER_ROI.to_pixels(1280, 720)
+            if image.shape[1] == x2 - x1 and image.shape[0] == y2 - y1:
+                return [OCRResult(text="選擇一項", confidence=0.95)]
+            return []
+
+    frame = np.full((720, 1280, 3), (80, 120, 180), dtype=np.uint8)
+    x1, y1, x2, y2 = HearthstoneLayout.END_TURN_BTN_ROI.to_pixels(1280, 720)
+    frame[y1:y2, x1:x2] = (0, 255, 0)
+    det = PhaseDetector(_DiscoverOCR())
+    assert det.detect(frame) == GamePhase.PLAYER_TURN  # skipped on normal turn
+    det.expect_choose_one = True
+    assert det.detect(frame) == GamePhase.CHOOSE_ONE  # detected right after Dark Deacon
+
+
+def test_board_band_cache_skips_ocr_when_unchanged():
+    class _CountingBadgeOCR(OCREngine):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def read_text(self, image: np.ndarray) -> list[OCRResult]:
+            self.calls += 1
+            return [
+                OCRResult(text="2", confidence=0.9, bbox=(5, 10, 20, 35)),
+                OCRResult(text="3", confidence=0.9, bbox=(100, 10, 115, 35)),
+            ]
+
+    ocr = _CountingBadgeOCR()
+    reader = StateReader(ocr=ocr, card_db=DB, hover_to_inspect=False)
+    reader._detect_entity_centers = lambda frame, is_friendly: [(0.5, 0.56)]  # type: ignore[method-assign]
+    frame = np.full((720, 1280, 3), 90, dtype=np.uint8)
+    b1 = reader._read_board_side(frame, is_friendly=True)
+    calls_first = ocr.calls
+    b2 = reader._read_board_side(frame, is_friendly=True)
+    assert len(b1) == 1 and len(b2) == 1
+    assert ocr.calls == calls_first
+
+
+def test_phantom_board_blob_skips_fallback_badge_ocrs():
+    class _EmptyOCR(OCREngine):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def read_text(self, image: np.ndarray) -> list[OCRResult]:
+            self.calls += 1
+            return []
+
+    ocr = _EmptyOCR()
+    reader = StateReader(ocr=ocr, card_db=DB, hover_to_inspect=False)
+    reader._detect_entity_centers = lambda frame, is_friendly: [(0.5, 0.56)]  # type: ignore[method-assign]
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    assert reader._read_board_side(frame, is_friendly=False) == []
+    # Only the single combined crop ran — no 2 extra fallback calls!
+    assert ocr.calls == 1
 

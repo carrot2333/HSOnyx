@@ -39,11 +39,43 @@ class StateReader:
         self.min_confidence = min_confidence
         self.hover_to_inspect = hover_to_inspect
         self.phase_detector = PhaseDetector(ocr)
-        # Per-turn hand-identity cache: keyed by (turn, pos, glow) so a
-        # card that hasn't moved (attacks, failed drags, hero power)
-        # isn't re-hovered/re-OCR'd every step. Cleared each new turn.
+        # Per-turn hand-identity cache: tracks ordered hand entries across
+        # card plays so shifting hand positions never force re-hovering and
+        # re-OCR'ing remaining cards (which stalled playing card #2+ per turn).
         self._hand_cache: dict = {}
         self._hand_cache_turn = -1
+        self._hand_order: list[tuple | None] = []
+        self._prev_hand_order: list[tuple | None] = []
+        self._hp_cache: dict[bool, tuple[np.ndarray, int]] = {}
+        self._badge_cache: dict[tuple[bool, int], tuple[np.ndarray, tuple[int | None, int | None]]] = {}
+
+    def notify_card_played(self, card_index: int | None) -> None:
+        """Optimistically pop a played card from the ordered hand cache."""
+        if card_index is None or not (0 <= card_index < len(self._hand_order)):
+            return
+        self._prev_hand_order = list(self._hand_order)
+        self._hand_order.pop(card_index)
+
+    def invalidate_hand_cache(self) -> None:
+        """Force re-reading hand identities on next step (e.g. after draw/trade)."""
+        self._hand_cache = {}
+        self._hand_order = []
+        self._prev_hand_order = []
+
+    def _reset_caches(self) -> None:
+        self._hand_cache = {}
+        self._hand_order = []
+        self._prev_hand_order = []
+        self._hp_cache = {}
+        self._badge_cache = {}
+
+    @staticmethod
+    def _crop_diff(a: np.ndarray, b: np.ndarray) -> float:
+        if a.shape != b.shape or a.size == 0:
+            return 999.0
+        if cv2 is not None:
+            return float(np.mean(cv2.absdiff(a, b)))
+        return float(np.mean(np.abs(a.astype(np.int16) - b.astype(np.int16))))
 
     def read_state(
         self,
@@ -93,6 +125,7 @@ class StateReader:
                 state.turn_number = previous_state.turn_number + 1
 
         if detected_phase == GamePhase.MULLIGAN:
+            self._reset_caches()
             state.mulligan_options = self._read_mulligan(frame, toggled=state.mulligan_toggled)
             return state
 
@@ -101,7 +134,14 @@ class StateReader:
             return state
 
         if detected_phase != GamePhase.PLAYER_TURN:
+            if detected_phase in (GamePhase.GAME_OVER, GamePhase.DECK_SELECT, GamePhase.MAIN_MENU):
+                self._reset_caches()
             return state
+
+        if previous_state is None or previous_state.phase != GamePhase.PLAYER_TURN:
+            # Fresh turn: drop stale mid-turn pixel caches so HP/board/hand refresh cleanly
+            self._badge_cache = {}
+            self._hp_cache = {}
 
         # Read mana (e.g. "3/3"). On OCR failure NEVER report 0/0: that
         # made the AI believe it could play nothing and pass turn 1.
@@ -174,7 +214,16 @@ class StateReader:
     def _read_hero(self, frame: np.ndarray, is_friendly: bool) -> HeroState:
         hp_roi = HearthstoneLayout.FRIENDLY_HERO_HP_ROI if is_friendly else HearthstoneLayout.ENEMY_HERO_HP_ROI
         pos = HearthstoneLayout.FRIENDLY_HERO_POS if is_friendly else HearthstoneLayout.ENEMY_HERO_POS
-        hp = self.ocr.read_number(hp_roi.crop(frame))
+        hp_crop = hp_roi.crop(frame)
+        cached_hp = self._hp_cache.get(is_friendly)
+        if cached_hp is not None and self._crop_diff(cached_hp[0], hp_crop) < 4.0:
+            hp: int | None = cached_hp[1]
+        else:
+            hp = self.ocr.read_number(hp_crop, retry_invert=cached_hp is None)
+            if hp is not None and 1 <= hp <= 99:
+                self._hp_cache[is_friendly] = (hp_crop.copy(), hp)
+            elif cached_hp is not None:
+                hp = cached_hp[1]
         hero = HeroState(
             health=hp if hp is not None and 1 <= hp <= 99 else 30,
             screen_pos=pos,
@@ -278,8 +327,16 @@ class StateReader:
             green_glow = hsv_ratio(glow_crop, (35, 90, 100), (85, 255, 255))
 
             # Attack & Health badges (bottom-left and bottom-right of entity
-            # oval) — one combined OCR pass for both numbers.
-            atk, hp = self._read_board_badges(frame, cx, cy)
+            # oval) — pixel-diff cached within a turn, else one combined OCR pass.
+            badge_key = (is_friendly, int(round(cx * 50)))
+            both_roi = NormRect(max(0.0, cx - 0.05), cy + 0.015, min(1.0, cx + 0.05), min(1.0, cy + 0.085))
+            both_crop = both_roi.crop(frame)
+            cached_badge = self._badge_cache.get(badge_key)
+            if cached_badge is not None and self._crop_diff(cached_badge[0], both_crop) < 5.0:
+                atk, hp = cached_badge[1]
+            else:
+                atk, hp = self._read_board_badges(frame, cx, cy)
+                self._badge_cache[badge_key] = (both_crop.copy(), (atk, hp))
             # A real board entity always has at least one readable badge
             # (minion attack/health, location durability). Both unreadable
             # means this "entity" is board decoration — drop it instead of
@@ -602,9 +659,28 @@ class StateReader:
             count = self._estimate_hand_count(frame)
             fan_left = fan_right = None
         if count <= 0:
+            self._hand_order = []
+            self._prev_hand_order = []
             return []
+
+        if turn_number != self._hand_cache_turn:
+            self._hand_cache = {}
+            self._hand_order = []
+            self._prev_hand_order = []
+            self._hand_cache_turn = turn_number
+
+        # Align cached ordered identities with current hand count:
+        # - Exact match after playing a card (notify_card_played popped it)
+        # - Exact match to pre-pop list (previous drag missed; card stayed in hand)
+        ordered_cache: list[tuple | None] = [None] * count
+        if len(self._hand_order) == count:
+            ordered_cache = list(self._hand_order)
+        elif len(self._prev_hand_order) == count:
+            ordered_cache = list(self._prev_hand_order)
+
         positions = HearthstoneLayout.hand_card_positions(count, fan_left, fan_right)
         hand: list[HandCard] = []
+        new_order: list[tuple | None] = []
 
         for idx, pos in enumerate(positions):
             # Check green playable outline around the card in the unhovered frame
@@ -629,25 +705,15 @@ class StateReader:
                 glow_ratio=green_glow,
             )
 
-            # Identity cache: same turn + same position + same glow means
-            # the same card — skip the ~2s hover OCR on retry steps
-            # (attacks, hero power, failed drags). Cleared each new turn;
-            # a changed glow pattern misses and re-identifies.
-            if turn_number != self._hand_cache_turn:
-                self._hand_cache = {}
-                self._hand_cache_turn = turn_number
-            cache_key = (turn_number, round(pos[0], 3), round(pos[1], 3), round(green_glow, 2))
-            cached = self._hand_cache.get(cache_key)
+            # Reuse identity from ordered turn cache (survives hand fan shifts
+            # after playing card #1) or exact-position fallback cache.
+            cache_key = (turn_number, round(pos[0], 3), round(pos[1], 3), playable)
+            cached = ordered_cache[idx] if ordered_cache[idx] is not None else self._hand_cache.get(cache_key)
             if cached is not None:
                 card.card_info, card.mana_cost, card.name_raw, card.ocr_effect, card.confidence = cached
-            # Hover to read the zoomed preview. The preview appears in a
-            # fixed side anchor (not above the card), so read that anchor
-            # in one OCR pass; fall back to per-card relative crops.
-            # Skip hover entirely for clearly non-glowing cards (dark art,
-            # glow≈0): they cannot be playable right now, and each hover
-            # OCR costs ~2s — this is the biggest per-step saving.
-            # Borderline glow (>0.03) still hovers as a rescue path.
-            elif self.hover_to_inspect and hover_capture_fn is not None and (playable or green_glow > 0.03):
+            # Hover to read the zoomed preview. Skip non-glowing cards
+            # (cannot be played right now) so we don't burn ~1-2s per card.
+            elif self.hover_to_inspect and hover_capture_fn is not None and (playable or green_glow > 0.045):
                 hover_frame = hover_capture_fn(pos)
                 anchor = self._preview_rect(frame, hover_frame) or self._preview_anchor(
                     frame, hover_frame
@@ -685,14 +751,20 @@ class StateReader:
 
             if card.mana_cost is None and card.card_info is not None:
                 card.mana_cost = card.card_info.cost
-            if cached is None and (card.card_info is not None or card.name_raw):
-                self._hand_cache[cache_key] = (
-                    card.card_info, card.mana_cost, card.name_raw, card.ocr_effect, card.confidence,
-                )
+            entry = (
+                (card.card_info, card.mana_cost, card.name_raw, card.ocr_effect, card.confidence)
+                if (card.card_info is not None or card.name_raw)
+                else None
+            )
+            if cached is None and entry is not None:
+                self._hand_cache[cache_key] = entry
+            new_order.append(entry)
             if not card.playable and card.mana_cost is not None and card.mana_cost <= mana_available:
                 card.playable = True
 
             hand.append(card)
+        self._hand_order = new_order
+        self._prev_hand_order = []
         return hand
 
     def _estimate_mulligan_count(self, frame: np.ndarray) -> int:

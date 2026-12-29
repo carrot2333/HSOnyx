@@ -6,6 +6,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 本專案所有重要變更皆記錄於此檔案。格式參考 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)，版本號遵循 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)。
 
+## [0.3.1] - 2026-12-29
+
+### Fixed / 已修復
+
+- **End Turn cursor parking direction / 結束回合滑鼠方向修正**: moved `SAFE_PARK_POS` from the far left `(0.12, 0.50)` (which whipped the cursor across the entire board right after clicking End Turn and hovered the action-history sidebar) to the empty upper-right margin `(0.94, 0.30)` next to the End Turn button.
+  將 `SAFE_PARK_POS` 由最左側 `(0.12, 0.50)` 移至右上角空白邊界 `(0.94, 0.30)`，避免點完結束回合後滑鼠瞬間甩向左側並觸發左側歷程欄懸停。
+- **Play multiple cards per turn reliably / 加快連打多張牌速度**: added ordered per-turn hand caching (`notify_card_played` / `invalidate_hand_cache`) so shifting hand positions after playing card #1 no longer miss the cache and re-hover/re-OCR every remaining card; added pixel-diff caching for hero HP and board badges within a turn.
+  新增同回合手牌順序快取與血量/場面像素差快取，打出第一張牌後手牌位移不再重新懸停與重複 OCR，可流暢連續打出第二、三張牌。
+- **Startup, mulligan, drag & post-game speed / 全面縮短啟動、選牌、拖曳與結算耗時**:
+  - `PhaseDetector` now skips `GAME_OVER` OCR on saturated player-turn and deck-select frames (1 OCR call on Deck Select, 0 game-over OCRs on Player Turn).
+  - Lowered `pyautogui.PAUSE` (0.05→0.015s), click holds (0.20+0.20→0.05+0.06s), drag timing (keep press-and-hold pickup + slow first third, ~0.68s vs ~1.62s), deck-select click gap (0.35→0.15s), mulligan settle sleep (1.2→0.6s), and startup focus poll (2.0→1.0s).
+  - Removed the redundant double 0.8s sleep during `DISMISS_GAME_OVER` (single 0.35s configurable delay + 0.25s post-click).
+
+### Documentation / 文件
+
+- Added a prominent **switch to Wild format (狂野模式)** notice in English, Simplified Chinese, and Traditional Chinese in `README.md` (and startup logs).
+  於 `README.md` 三語說明與啟動日誌中加入務必切換至**狂野模式（Wild）**的醒目提示。
+
 ## [0.3.0] - 2026-12-29
 
 ### Fixed / 已修復

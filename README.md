@@ -17,7 +17,9 @@
 Cross-platform (**Windows & macOS**) Hearthstone **Shadow Priest** OCR identification and automatic play assistance tool.
 
 > [!IMPORTANT]
-> **You MUST place your Shadow Priest deck in the 1st deck slot (the top-left first position on the deck selection screen)!**
+> **1. Switch Hearthstone to Wild format!** This deck is a **Wild** Shadow Priest deck — Standard mode cannot queue it.
+>
+> **2. You MUST place your Shadow Priest deck in the 1st deck slot (the top-left first position on the deck selection screen)!**
 >
 > After each match (victory / defeat), HSOnyx will automatically close the result screen, return to the deck selection screen, and **always select the 1st deck slot (Slot #1) and click Play to start the next match**.
 
@@ -112,7 +114,7 @@ Set Hearthstone to **16:9 windowed mode** (for example `1280×720` or `1920×108
 
 ## Usage
 
-1. Open Hearthstone and **confirm that your Shadow Priest deck is in the 1st deck slot (the top-left first position)**.
+1. Open Hearthstone, **switch the play mode to Wild format**, and **confirm that your Shadow Priest deck is in the 1st deck slot (the top-left first position)**.
 2. Activate the virtual environment:
    - macOS: `source .venv/bin/activate`
    - Windows: `.venv\Scripts\activate.bat`
@@ -177,7 +179,9 @@ GNU General Public License v3.0
 跨平台（**Windows & macOS**）的《炉石传说》**暗影牧（Shadow Priest）** OCR识别与自动对战辅助工具。
 
 > [!IMPORTANT]
-> **务必将暗影牧（Shadow Priest）套牌放在第 1 个卡组位置（选牌界面左上角第一位）！**
+> **1. 请务必将对战模式切换为「狂野模式（Wild）」！** 本卡组为狂野暗影牧，标准模式无法使用。
+>
+> **2. 务必将暗影牧（Shadow Priest）套牌放在第 1 个卡组位置（选牌界面左上角第一位）！**
 >
 > 每局游戏结束（胜利 / 战败）后，HSOnyx 会自动关闭结算画面、返回选牌界面，并**固定选择第 1 个卡组（Slot #1）并点击「开始」进行下一局**。
 
@@ -272,7 +276,7 @@ scripts\setup_windows.bat
 
 ## 使用教程
 
-1. 打开《炉石传说》，**确认你的暗影牧（Shadow Priest）套牌位于第 1 个卡组位置（左上角第一位）**！
+1. 打开《炉石传说》，**切换为「狂野模式（Wild）」**，并**确认你的暗影牧（Shadow Priest）套牌位于第 1 个卡组位置（左上角第一位）**！
 2. 启动虚拟环境：
    - macOS: `source .venv/bin/activate`
    - Windows: `.venv\Scripts\activate.bat`
@@ -337,7 +341,9 @@ GNU General Public License v3.0
 跨平台（**Windows & macOS**）的《爐石戰記》**暗影牧（Shadow Priest）** OCR 識別與自動對戰輔助工具。
 
 > [!IMPORTANT]
-> **務必將暗影牧（Shadow Priest）卡組放在第 1 個卡組位置（選牌介面左上角第一位）！**
+> **1. 請務必將對戰模式切換為「狂野模式（Wild）」！** 本卡組為狂野暗影牧，標準模式無法使用。
+>
+> **2. 務必將暗影牧（Shadow Priest）卡組放在第 1 個卡組位置（選牌介面左上角第一位）！**
 >
 > 每局遊戲結束（勝利 / 戰敗）後，HSOnyx 會自動關閉結算畫面、返回選牌介面，並**固定選擇第 1 個卡組（Slot #1）點擊「開始」進行下一局**。
 
@@ -432,7 +438,7 @@ scripts\setup_windows.bat
 
 ## 使用教學
 
-1. 打開《爐石戰記》，**確認你的暗影牧（Shadow Priest）位於第 1 個卡組位置（左上角第一位）**！
+1. 打開《爐石戰記》，**切換為「狂野模式（Wild）」**，並**確認你的暗影牧（Shadow Priest）位於第 1 個卡組位置（左上角第一位）**！
 2. 啟動虛擬環境：
    - macOS: `source .venv/bin/activate`
    - Windows: `.venv\Scripts\activate.bat`

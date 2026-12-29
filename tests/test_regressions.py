@@ -926,3 +926,116 @@ def test_tracked_weapon_carries_over_and_resets():
         previous_state=state,
     )
     assert reset.tracked_weapon_name == ""
+
+
+# --- v0.3.1 regressions: speed, End Turn park direction, hand-shift cache ---
+
+
+def test_safe_park_pos_is_on_right_side_near_end_turn():
+    # Previously (0.12, 0.50) whipped cursor to the far left after End Turn.
+    assert HearthstoneLayout.SAFE_PARK_POS[0] > 0.88
+    assert HearthstoneLayout.END_TURN_BTN[0] > 0.80
+
+
+def test_hand_order_cache_survives_card_play_without_rehover():
+    hovers: list[tuple[float, float]] = []
+
+    class _CountingAnchorOCR(OCREngine):
+        def read_text(self, image: np.ndarray) -> list[OCRResult]:
+            if image.shape[0] > 150:
+                return [
+                    OCRResult(text="1", confidence=0.95, bbox=(10, 10, 30, 40)),
+                    OCRResult(text="暗影布縫針", confidence=0.9, bbox=(60, 140, 240, 180)),
+                ]
+            return []
+
+    def hover_fn(pos):
+        hovers.append(pos)
+        hover = base.copy()
+        x1, y1, x2, y2 = HearthstoneLayout.PREVIEW_ANCHOR_RIGHT.to_pixels(1280, 720)
+        hover[y1:y2, x1:x2] = (255, 255, 255)
+        return hover
+
+    reader = StateReader(ocr=_CountingAnchorOCR(), card_db=DB, hover_to_inspect=True)
+    base = _fan_frame()
+    hand1 = reader._read_hand(base, mana_available=3, hover_capture_fn=hover_fn, turn_number=1)
+    assert len(hand1) == 4
+    assert len(hovers) == 4
+
+    # Simulate playing card #0 -> hand shrinks to 3 cards at shifted positions!
+    reader.notify_card_played(0)
+    hovers.clear()
+    base3 = np.zeros((720, 1280, 3), dtype=np.uint8)
+    for i in range(3):
+        x0 = int((0.37 + i * 0.079) * 1280)
+        base3[int(0.86 * 720):, x0:x0 + int(0.09 * 1280)] = (0, 255, 0)
+    hand2 = reader._read_hand(base3, mana_available=2, hover_capture_fn=hover_fn, turn_number=1)
+    assert len(hand2) == 3
+    assert hovers == []  # Zero re-hovers needed!
+    assert all(c.card_info is not None and c.card_info.name_en == "Shadowcloth Needle" for c in hand2)
+
+
+def test_player_turn_fast_path_skips_game_over_ocr():
+    class _CountingOCR(OCREngine):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def read_text(self, image: np.ndarray) -> list[OCRResult]:
+            self.calls += 1
+            return []
+
+    frame = np.full((720, 1280, 3), (80, 120, 180), dtype=np.uint8)  # saturated board
+    x1, y1, x2, y2 = HearthstoneLayout.END_TURN_BTN_ROI.to_pixels(1280, 720)
+    frame[y1:y2, x1:x2] = (0, 255, 0)  # lime End Turn button
+    ocr = _CountingOCR()
+    assert PhaseDetector(ocr).detect(frame) == GamePhase.PLAYER_TURN
+    # Only CHOOSE_BANNER check runs; GAME_OVER OCR is skipped on saturated turns.
+    assert ocr.calls == 1
+
+
+def test_deck_select_fast_path_uses_single_ocr_call():
+    class _CountingOCR(OCREngine):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def read_text(self, image: np.ndarray) -> list[OCRResult]:
+            self.calls += 1
+            x1, y1, x2, y2 = HearthstoneLayout.DECK_PLAY_BTN_ROI.to_pixels(1280, 720)
+            if image.shape[1] == x2 - x1 and image.shape[0] == y2 - y1:
+                return [OCRResult(text="開始", confidence=0.95)]
+            return []
+
+    frame = np.full((720, 1280, 3), (150, 150, 200), dtype=np.uint8)
+    ocr = _CountingOCR()
+    assert PhaseDetector(ocr).detect(frame) == GamePhase.DECK_SELECT
+    assert ocr.calls == 1
+
+
+def test_hero_hp_cache_skips_ocr_on_unchanged_crop():
+    class _HpOCR(OCREngine):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def read_text(self, image: np.ndarray) -> list[OCRResult]:
+            self.calls += 1
+            return [OCRResult(text="28", confidence=0.95)]
+
+    ocr = _HpOCR()
+    reader = StateReader(ocr=ocr, card_db=DB, hover_to_inspect=False)
+    frame = np.full((720, 1280, 3), 100, dtype=np.uint8)
+    h1 = reader._read_hero(frame, is_friendly=False)
+    calls_after_first = ocr.calls
+    h2 = reader._read_hero(frame, is_friendly=False)
+    assert h1.health == 28 and h2.health == 28
+    assert ocr.calls == calls_after_first  # cached hit!
+
+
+def test_v031_timing_defaults_are_crisp():
+    cfg = HSOnyxConfig.load()
+    assert cfg.ocr.hover_delay_sec <= 0.10
+    assert cfg.control.move_duration_sec <= 0.08
+    assert cfg.control.drag_duration_sec <= 0.35
+    assert cfg.control.action_delay_sec <= 0.15
+    assert cfg.loop.poll_interval_sec <= 0.25
+    assert cfg.loop.game_over_dismiss_delay_sec <= 0.4
+

@@ -125,8 +125,11 @@ class HearthstoneLayout:
     ENEMY_HERO_POS = (0.50, 0.19)
     ENEMY_HERO_HP_ROI = NormRect(0.525, 0.205, 0.565, 0.265)
 
-    # Neutral area for canceling selection (right-click) or hovering away
-    SAFE_PARK_POS = (0.12, 0.50)
+    # Neutral empty margin at upper-right (above deck stack, right of End Turn).
+    # Previously (0.12, 0.50) whipped the cursor across the entire board to the
+    # far left right after clicking End Turn (looking backwards to the user and
+    # hovering the left-side action history sidebar).
+    SAFE_PARK_POS = (0.94, 0.30)
 
     # Play-card drop point on friendly board center
     BOARD_DROP_POS = (0.50, 0.55)

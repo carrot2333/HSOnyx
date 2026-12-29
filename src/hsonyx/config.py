@@ -26,15 +26,15 @@ class OCRConfig:
     min_confidence: float = 0.45
     fuzzy_threshold: float = 62.0
     hover_to_inspect: bool = True
-    hover_delay_sec: float = 0.15
+    hover_delay_sec: float = 0.08
 
 
 @dataclass
 class ControlConfig:
     dry_run: bool = False
-    move_duration_sec: float = 0.10
-    drag_duration_sec: float = 0.60
-    action_delay_sec: float = 0.20
+    move_duration_sec: float = 0.06
+    drag_duration_sec: float = 0.32
+    action_delay_sec: float = 0.12
     location_activation_mode: str = "drag"
     failsafe: bool = True
     window_title: str = "Hearthstone"
@@ -42,10 +42,10 @@ class ControlConfig:
 
 @dataclass
 class LoopConfig:
-    poll_interval_sec: float = 0.3
+    poll_interval_sec: float = 0.2
     turn_action_timeout_sec: float = 65.0
     queue_timeout_sec: float = 120.0
-    game_over_dismiss_delay_sec: float = 0.8
+    game_over_dismiss_delay_sec: float = 0.35
     auto_requeue: bool = True
     max_games: int = 0
     save_debug_screenshots: bool = False

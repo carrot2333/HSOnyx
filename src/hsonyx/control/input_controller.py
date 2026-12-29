@@ -25,7 +25,7 @@ class InputController:
             import pyautogui
 
             pyautogui.FAILSAFE = self.cfg.failsafe
-            pyautogui.PAUSE = 0.05
+            pyautogui.PAUSE = 0.015
             self._pyautogui = pyautogui
         return self._pyautogui
 
@@ -46,9 +46,9 @@ class InputController:
             return
         pag = self._pag()
         pag.moveTo(ax, ay, duration=self.cfg.move_duration_sec)
-        time.sleep(0.20)  # let the hovered UI element register before pressing
+        time.sleep(0.05)  # brief settle so the hovered UI element registers
         pag.mouseDown(ax, ay, button=button)
-        time.sleep(0.20)
+        time.sleep(0.06)
         pag.mouseUp(ax, ay, button=button)
         logger.debug("click(%s) -> (%d,%d)", norm_pos, ax, ay)
 
@@ -63,28 +63,22 @@ class InputController:
         if self.cfg.dry_run:
             logger.info("[DRY-RUN] drag(%s -> %s | %d,%d -> %d,%d)", start_norm, end_norm, sx, sy, ex, ey)
             return
-        # Card pickup in the Unity client needs a real press-and-hold
-        # AND a slow drag: fast flings (0.25s across the screen) were
-        # observed to never lift the card (coin/Flay drags left the card
-        # in hand, repeatedly), while a controlled drag (hover pause,
-        # press-and-hold, slow first third then faster to target) lifts
-        # it reliably (verified live: "you must specify a target"
-        # appeared on pickup).
+        # Card pickup in the Unity client needs a real press-and-hold and
+        # a controlled first third so the card attaches to the cursor,
+        # then a crisp move to the target — fast enough to play multiple
+        # cards comfortably per turn while still lifting reliably.
         pag = self._pag()
         logger.info("drag (%d,%d) -> (%d,%d)", sx, sy, ex, ey)
         pag.moveTo(sx, sy, duration=self.cfg.move_duration_sec)
-        time.sleep(0.15)
+        time.sleep(0.05)
         pag.mouseDown(sx, sy, button="left")
-        time.sleep(0.30)
-        # Slow first third (card attaches to cursor), then faster to the
-        # target — total move ~0.6s instead of two slow 0.5s segments
-        # with a midpoint pause that felt like 5-6s hand-to-board drags.
-        move_total = max(0.45, self.cfg.drag_duration_sec)
+        time.sleep(0.16)
+        move_total = max(0.26, self.cfg.drag_duration_sec)
         near_x = sx + int((ex - sx) * 0.3)
         near_y = sy + int((ey - sy) * 0.3)
         pag.moveTo(near_x, near_y, duration=move_total * 0.5)
         pag.moveTo(ex, ey, duration=move_total * 0.5)
-        time.sleep(0.12)
+        time.sleep(0.06)
         pag.mouseUp(ex, ey, button="left")
 
     def activate_location(
@@ -98,7 +92,7 @@ class InputController:
         if mode == "click_then_click":
             logger.info("Activating location (click->click): %s -> %s", location_norm, friendly_minion_norm)
             self.click(location_norm, bounds)
-            time.sleep(0.18)
+            time.sleep(0.10)
             self.click(friendly_minion_norm, bounds)
         else:
             logger.info("Activating location (drag onto friendly minion): %s -> %s", location_norm, friendly_minion_norm)
@@ -109,7 +103,7 @@ class InputController:
         if self.cfg.dry_run:
             return
         ax, ay = self._to_abs(HearthstoneLayout.SAFE_PARK_POS, bounds)
-        self._pag().moveTo(ax, ay, duration=0.08)
+        self._pag().moveTo(ax, ay, duration=0.04)
 
     def cancel_selection(self, bounds: WindowBounds) -> None:
         if self.cfg.dry_run:
@@ -126,7 +120,7 @@ class InputController:
         if action.action_type == ActionType.SELECT_DECK_AND_PLAY:
             if action.source_pos is not None:
                 self.click(action.source_pos, bounds)
-                time.sleep(0.35)
+                time.sleep(0.15)
             if action.target_pos is not None:
                 self.click(action.target_pos, bounds)
             time.sleep(self.cfg.action_delay_sec)
@@ -135,7 +129,7 @@ class InputController:
         if action.action_type == ActionType.DISMISS_GAME_OVER:
             if action.target_pos is not None:
                 self.click(action.target_pos, bounds)
-            time.sleep(0.8)
+            time.sleep(0.25)
             return
 
         if action.action_type == ActionType.MULLIGAN_REPLACE:
@@ -147,7 +141,7 @@ class InputController:
             for idx in action.replace_indices:
                 if 0 <= idx < len(positions):
                     self.click(positions[idx], bounds)
-                    time.sleep(0.18)
+                    time.sleep(0.08)
             if action.target_pos is not None:
                 self.click(action.target_pos, bounds)
             time.sleep(self.cfg.action_delay_sec)
@@ -191,7 +185,7 @@ class InputController:
         if action.action_type == ActionType.HERO_POWER:
             if action.source_pos is not None and action.target_pos is not None:
                 self.click(action.source_pos, bounds)
-                time.sleep(0.18)
+                time.sleep(0.10)
                 self.click(action.target_pos, bounds)
                 self.park_cursor(bounds)
             time.sleep(self.cfg.action_delay_sec)
@@ -199,6 +193,8 @@ class InputController:
 
         if action.action_type == ActionType.END_TURN:
             if action.target_pos is not None:
+                ax, ay = self._to_abs(action.target_pos, bounds)
+                logger.info("Clicking End Turn at norm=%s -> screen=(%d,%d)", action.target_pos, ax, ay)
                 self.click(action.target_pos, bounds)
                 self.park_cursor(bounds)
             time.sleep(self.cfg.action_delay_sec)

@@ -141,18 +141,19 @@ class PhaseDetector:
         if float(np.mean(frame)) > 245.0 and float(np.std(frame)) < 8.0:
             return GamePhase.UNKNOWN
 
-        # 1. Game Over banner (tight crop OCR)
-        if self._game_over_verdict(frame):
-            return GamePhase.GAME_OVER
-
-        # 1b. Greyed-out end screens (defeat/rank boards are desaturated):
-        # check the defeat banner + continue prompt immediately instead
-        # of falling through ~8 OCR calls (measured 17s under load).
+        # 1. Pre-compute frame saturation once (cheap, avoids redundant OCRs).
         if cv2 is not None:
             small = cv2.resize(frame, (160, 100))
         else:
             small = frame[::8, ::8]
-        if small.size and float(np.mean(bgr_to_hsv_ocv(small)[:, :, 1])) < 45.0:
+        frame_sat = float(np.mean(bgr_to_hsv_ocv(small)[:, :, 1])) if small.size else 0.0
+
+        # 1a. Greyed-out / darkened end screens (victory, defeat, rank shield,
+        # click-to-continue): check game-over OCR immediately before anything
+        # else so post-game screens dismiss quickly instead of falling through.
+        if frame_sat < 45.0:
+            if self._game_over_verdict(frame):
+                return GamePhase.GAME_OVER
             if self._end_banner_verdict(frame):
                 return GamePhase.GAME_OVER
             cont_text, _ = self.ocr.read_joined(
@@ -169,8 +170,9 @@ class PhaseDetector:
                 return GamePhase.GAME_OVER
 
         # 2. End Turn button colour (cheap). Measured on the real client:
-        # tight button ROI green+yellow ≈ 0.66 on your turn. The button is
-        # lime — its hue straddles the green/yellow ranges, so SUM them.
+        # tight button ROI green+yellow ≈ 0.66 on your turn. On saturated
+        # active-game frames this skips GAME_OVER OCR on every single turn
+        # step — major speedup for playing multiple cards per turn.
         end_turn_crop = HearthstoneLayout.END_TURN_BTN_ROI.crop(frame)
         green_ratio = hsv_ratio(end_turn_crop, (35, 90, 90), (85, 255, 255))
         yellow_ratio = hsv_ratio(end_turn_crop, (16, 110, 130), (35, 255, 255))
@@ -178,7 +180,7 @@ class PhaseDetector:
         if lime_ratio > 0.38:
             # Strong your-turn signal. The tight ROI sits right of the
             # rightmost mulligan card, so card art cannot fake this —
-            # safe to skip the mulligan OCRs on the fast path.
+            # safe to skip the mulligan and game-over OCRs on the fast path.
             return self._player_turn_or_choose(frame)
 
         # 3. Mulligan pre-check (cheap colour): the glowing blue 確定
@@ -194,20 +196,22 @@ class PhaseDetector:
         if confirm_blue > 0.25 and self._is_mulligan_screen(frame):
             return GamePhase.MULLIGAN
 
-        # 4. Deck-select fast path: OCR the Play-button ROI for 開始.
-        # (The button is a dark-blue circle — measured blue ratio only
-        # ~0.28 even tight-cropped, too close to in-game art ~0.15-0.25
-        # for a colour threshold; its text reads at 0.90 confidence.)
-        # One call here makes start→select-deck→Play ~2 OCR calls total
-        # instead of a fallthrough of ~6.
-        deck_text, _ = self.ocr.read_joined(
-            HearthstoneLayout.DECK_PLAY_BTN_ROI.crop(frame), min_confidence=0.35
-        )
+        # 4. Deck-select fast path: ONE OCR call on the Play-button ROI for
+        # 開始 / Play (skipped game-over OCR on saturated frames so script
+        # startup -> select Priest -> Play happens immediately).
+        play_crop_fast = HearthstoneLayout.DECK_PLAY_BTN_ROI.crop(frame)
+        play_blue_fast = hsv_ratio(play_crop_fast, (95, 90, 90), (130, 255, 255))
+        deck_text, _ = self.ocr.read_joined(play_crop_fast, min_confidence=0.35)
         if any(
             kw in deck_text.lower() or kw in deck_text
             for kw in ("開始", "开始", "對戰", "对战", "play")
         ):
             return GamePhase.DECK_SELECT
+
+        # 4b. Colorful game-over fallback (in case a Victory/Defeat banner
+        # ever appears over a high-saturation background).
+        if frame_sat >= 45.0 and self._game_over_verdict(frame):
+            return GamePhase.GAME_OVER
 
         # 5. Queue fast path: saturated red reels at centre + banner text.
         # Makes script-start → queue detection ~3 OCR calls instead of a
@@ -284,21 +288,14 @@ class PhaseDetector:
         ):
             return GamePhase.QUEUING
 
-        # 10. Deck Select screen (text fallback). The blue Play button fills its ROI on the
-        # real deck-select screen; in-game ice-board art only reaches
-        # ~0.15, so require a strong blue ratio or the button text.
-        play_crop = HearthstoneLayout.DECK_PLAY_BTN_ROI.crop(frame)
-        blue_ratio = hsv_ratio(play_crop, (95, 90, 90), (130, 255, 255))
-        play_text, _ = self.ocr.read_joined(play_crop, min_confidence=0.35)
-        if (blue_ratio > 0.35) or any(
-            kw in play_text.lower() or kw in play_text for kw in ("play", "開始", "开始", "對戰", "对战")
-        ):
+        # 10. Deck Select screen (colour fallback; text already checked above).
+        if play_blue_fast > 0.35:
             menu_text, _ = self.ocr.read_joined(
                 HearthstoneLayout.MAIN_MENU_HEADER_ROI.crop(frame), min_confidence=0.4
             )
             if (
                 any(kw in menu_text.lower() or kw in menu_text for kw in ("hearthstone", "爐石戰記", "爐石傳說", "炉石传说"))
-                and blue_ratio <= 0.35
+                and play_blue_fast <= 0.35
             ):
                 return GamePhase.MAIN_MENU
             return GamePhase.DECK_SELECT

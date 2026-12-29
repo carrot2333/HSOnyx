@@ -84,9 +84,20 @@ class HSOnyxBot:
                 state.friendly_minions_died_count += self._last_player_minion_count - curr_m
             self._last_player_minion_count = curr_m
 
-        if action.action_type == ActionType.PLAY_CARD and action.card_index is not None:
+        if action.action_type == ActionType.TRADE_CARD:
+            # Trading swaps the card for a new draw; invalidate hand order cache.
+            self.state_reader.invalidate_hand_cache()
+        elif action.action_type == ActionType.PLAY_CARD and action.card_index is not None:
             played = next((c for c in state.hand if c.index == action.card_index), None)
             if played:
+                eff = played.effective_effect
+                if eff.draw_cards > 0 or eff.resurrect_friendly_minions > 0:
+                    # Hand gains new card(s); re-read cleanly on next step.
+                    self.state_reader.invalidate_hand_cache()
+                else:
+                    # Pop the played card so remaining cards keep their cached
+                    # identities without re-hovering/re-OCR'ing!
+                    self.state_reader.notify_card_played(action.card_index)
                 # Remember minions we play: board OCR reads only attack/
                 # health, so this is how later steps know an Ethereal
                 # Oracle (spell damage), Voidtouched Attendant (aura) or
@@ -95,7 +106,6 @@ class HSOnyxBot:
                     state.tracked_friendly_minions.append(played.card_info)
                 if played.card_info is not None and played.card_info.card_type == CardType.WEAPON:
                     state.tracked_weapon_name = played.card_info.name_en
-                eff = played.effective_effect
                 if eff.damage_enemy_hero > 0 or eff.damage_both_heroes > 0:
                     state.hero_damage_dealt_this_turn += eff.damage_enemy_hero + eff.damage_both_heroes
                     state.any_hero_damaged_this_turn = True
@@ -160,7 +170,7 @@ class HSOnyxBot:
             # Only re-read when the first read looks garbled (a card with
             # unknown cost): a clean first read clicks immediately.
             logger.info("Mulligan just appeared; waiting for deal animation to settle, then re-reading.")
-            time.sleep(1.2)
+            time.sleep(0.6)
             frame, bounds = self.capturer.grab()
             settled = self.state_reader.read_state(
                 frame,
@@ -275,11 +285,11 @@ class HSOnyxBot:
                 if opt is not None:
                     logger.info("Mulligan: clicking card #%d (%s) to replace", idx, opt.display_name)
                     self.controller.click(opt.screen_pos, bounds)
-                    time.sleep(0.12)
+                    time.sleep(0.08)
             if action.target_pos is not None:
                 # Let the last selection register before Confirm closes
                 # the screen — confirming in the same instant could drop it.
-                time.sleep(0.25)
+                time.sleep(0.12)
                 self.controller.click(action.target_pos, bounds)
         else:
             self.controller.execute(action, bounds)
@@ -291,22 +301,18 @@ class HSOnyxBot:
     def run(self) -> None:
         """Start the main automation loop until interrupted or max_games is reached."""
         logger.info("Starting HSOnyx Shadow Priest Assistant (Deck Slot #%d)...", self.cfg.deck.slot_index)
-        logger.info("IMPORTANT: Make sure Shadow Priest is in the FIRST deck slot (#1, top-left)!")
+        logger.info("IMPORTANT: Switch Hearthstone to WILD format and place Shadow Priest in Deck Slot #1 (top-left)!")
         if not self.cfg.control.dry_run:
             for hint in macos_permission_hints():
                 logger.warning(hint)
             focus_hearthstone_window(self.cfg.control.window_title)
             # macOS Space switching / window-server updates can lag behind
-            # `activate`; wait briefly until the game window is actually
-            # findable instead of grabbing the previous Space. Kept short:
-            # if the window isn't findable within ~2s, waiting longer only
-            # delays the start without changing the fallback outcome.
-            deadline = time.monotonic() + 2.0
+            # `activate`; poll briefly until the game window is findable.
+            deadline = time.monotonic() + 1.0
             while time.monotonic() < deadline:
                 if find_hearthstone_window(self.cfg.control.window_title) is not None:
                     break
-                time.sleep(0.1)
-            time.sleep(0.05)
+                time.sleep(0.05)
 
         try:
             while not self._stop_requested:

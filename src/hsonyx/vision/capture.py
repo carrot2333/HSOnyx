@@ -19,6 +19,7 @@ class ScreenCapturer:
     def __init__(self, window_title: str = "Hearthstone") -> None:
         self.window_title = window_title
         self._mss = None
+        self._warned_fallback = False
 
     def _ensure_mss(self):
         if self._mss is None:
@@ -33,6 +34,13 @@ class ScreenCapturer:
             return bounds
         sct = self._ensure_mss()
         mon = sct.monitors[1] if len(sct.monitors) > 1 else sct.monitors[0]
+        if not self._warned_fallback:
+            self._warned_fallback = True
+            logger.warning(
+                "Hearthstone window not found (is it running and focused?); "
+                "using primary-monitor bounds — detection/clicks will be "
+                "relative to the whole screen."
+            )
         return WindowBounds(
             left=int(mon["left"]),
             top=int(mon["top"]),

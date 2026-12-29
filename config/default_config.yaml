@@ -15,14 +15,14 @@ ocr:
   fuzzy_threshold: 62
   # Hover over unknown hand cards to read their full name & effect text
   hover_to_inspect: true
-  hover_delay_sec: 0.35
+  hover_delay_sec: 0.15
 
 control:
   # Set true to log planned actions without moving mouse or clicking
   dry_run: false
-  move_duration_sec: 0.18
-  drag_duration_sec: 0.35
-  action_delay_sec: 0.45
+  move_duration_sec: 0.10
+  drag_duration_sec: 0.60
+  action_delay_sec: 0.20
   # How to activate targeted locations (e.g. Cathedral of Atonement): "drag" or "click_then_click"
   location_activation_mode: "drag"
   # PyAutoGUI failsafe: move mouse to top-left corner to abort immediately
@@ -31,10 +31,10 @@ control:
   window_title: "Hearthstone"
 
 loop:
-  poll_interval_sec: 0.6
+  poll_interval_sec: 0.3
   turn_action_timeout_sec: 65.0
   queue_timeout_sec: 120.0
-  game_over_dismiss_delay_sec: 1.5
+  game_over_dismiss_delay_sec: 0.8
   auto_requeue: true
   # 0 means unlimited games
   max_games: 0

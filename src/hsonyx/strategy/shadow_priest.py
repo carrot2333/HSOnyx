@@ -56,8 +56,15 @@ class ShadowPriestAI:
         return self.decide_turn_action(state)
 
     def decide_mulligan(self, state: GameState) -> Action:
-        """Keep strong early curve & Shadow Priest synergies; toss Benedictus and high-cost bricks."""
-        replace_indices: list[int] = []
+        """Keep strong early curve & Shadow Priest synergies; toss Benedictus and high-cost bricks.
+
+        Clicking a mulligan card TOGGLES its selected state, so the click
+        list is the symmetric difference between the desired replace set
+        and the cards already selected (e.g. from a previous step whose
+        Confirm click missed) — blindly re-clicking the desired set would
+        deselect them again.
+        """
+        desired: set[int] = set()
         seen_names: set[str] = set()
         has_one_drop = False
 
@@ -66,34 +73,44 @@ class ShadowPriestAI:
             if info is None:
                 # Unknown card: keep if cost <= 2
                 if card.effective_cost > 2:
-                    replace_indices.append(card.index)
+                    desired.add(card.index)
                 continue
 
             if not info.mulligan_keep:
-                replace_indices.append(card.index)
+                desired.add(card.index)
                 continue
 
             # Keep only 1 copy of 2+ mana cards like Needle/Cathedral/Deceptor/Papercraft
             if info.cost >= 2 and info.name_en in seen_names:
-                replace_indices.append(card.index)
+                desired.add(card.index)
                 continue
 
             # Keep Cathedral of Atonement mainly if we already have an early curve or going second
             if info.name_en == "Cathedral of Atonement" and not has_one_drop and len(state.mulligan_options) == 3:
                 # Still keep if other cards look ok; only replace if duplicates or 2+ slow cards
                 if info.name_en in seen_names:
-                    replace_indices.append(card.index)
+                    desired.add(card.index)
                     continue
 
             if info.cost == 1 and info.card_type == CardType.MINION:
                 has_one_drop = True
             seen_names.add(info.name_en)
 
+        currently_selected = {
+            c.index for c in state.mulligan_options if c.selected_for_replace
+        }
+        # Click only the difference: select desired-but-unselected cards,
+        # deselect selected-but-undesired ones. Never re-click a card that
+        # is already in the desired state.
+        toggle_indices = sorted(desired ^ currently_selected)
         return Action(
             action_type=ActionType.MULLIGAN_REPLACE,
-            replace_indices=replace_indices,
+            replace_indices=toggle_indices,
             target_pos=HearthstoneLayout.MULLIGAN_CONFIRM_BTN,
-            reason=f"Mulligan replace indices={replace_indices}",
+            reason=(
+                f"Mulligan desired={sorted(desired)} already_selected={sorted(currently_selected)} "
+                f"clicks={toggle_indices}"
+            ),
         )
 
     def decide_choose_option(self, state: GameState) -> Action:
@@ -200,10 +217,21 @@ class ShadowPriestAI:
             cost = card.effective_cost
             if cost > mana and not card.playable:
                 continue
-            if cost > mana:
-                # If OCR says green playable glow despite mana mismatch, trust cost cautiously only when cost==99
-                if cost != 99:
-                    continue
+            if cost > mana and state.mana_known and cost != 99:
+                # Known mana + known cost above it: the green glow is a
+                # false positive (card art), honour the numbers. But when
+                # mana OCR failed (mana_known=False, e.g. turn 1 reading
+                # 0/0) or cost is unknown (99), the client's green glow is
+                # authoritative — it only lights up on actually-playable
+                # cards. Trusting the guessed mana number here was the
+                # "first turn plays nothing" bug.
+                continue
+            if cost > mana and not state.mana_known and cost != 99 and card.glow_ratio < 0.08:
+                # Mana is only inferred; with a known card cost above it
+                # and merely weak glow (<0.08, green-art territory), don't
+                # waste drags on an unaffordable card. Strong glow
+                # (>=0.08, a real playable border) still overrides.
+                continue
 
             info = card.card_info
             eff = card.effective_effect
@@ -549,9 +577,13 @@ class ShadowPriestAI:
                 )
                 continue
 
-            # --- Snake Oil (0 mana, deals Spell Damage or triggers Oracle Spellburst) ---
+            # --- Snake Oil (0 mana Tradeable; base effect is "deal 0") ---
             if info and info.name_en == "Snake Oil":
                 if state.spell_damage_bonus > 0:
+                    # Fires for spell_damage bonus and triggers Ethereal
+                    # Oracle Spellburst (draw 2 spells). spell_damage_bonus
+                    # now includes minions tracked from our own plays, since
+                    # board OCR never identifies minions by name.
                     target_pos = HearthstoneLayout.ENEMY_HERO_POS
                     reason = "Fire Snake Oil with Spell Damage to enemy hero"
                     score = 16.0 if is_lethal else 10.5
@@ -574,6 +606,22 @@ class ShadowPriestAI:
                             score=score,
                             card_name=name,
                             reason=reason,
+                        )
+                    )
+                else:
+                    # No spell damage: firing deals 0 and wastes the card.
+                    # Trade it into the deck to dig instead (low score, so
+                    # any real play this turn outranks it; only traded when
+                    # it's effectively the only thing to do).
+                    actions.append(
+                        Action(
+                            action_type=ActionType.TRADE_CARD,
+                            source_pos=card.screen_pos,
+                            target_pos=HearthstoneLayout.FRIENDLY_DECK_POS,
+                            card_index=card.index,
+                            score=4.5,
+                            card_name=name,
+                            reason="Trade Snake Oil (0 damage without Spell Damage; dig for combo)",
                         )
                     )
                 continue
@@ -641,16 +689,26 @@ class ShadowPriestAI:
                         reason=f"OCR-parsed damage spell onto {target.display_name}",
                     )
                 )
-            elif card.playable and ctype != CardType.UNKNOWN:
+            elif card.playable and not (
+                eff.requires_target_any_minion
+                and not enemy_minions
+                and not state.friendly_minions
+            ):
+                # Last resort for cards no branch above recognised —
+                # including OCR-missed cards (unknown type/cost) whose
+                # green glow proves they are playable right now. Playing
+                # the glow out (mostly minions/spells dropped on board)
+                # beats silently ending the turn holding a playable card,
+                # which was the intermittent "turn 1 plays nothing" bug.
                 actions.append(
                     Action(
                         action_type=ActionType.PLAY_CARD,
                         source_pos=card.screen_pos,
                         target_pos=HearthstoneLayout.BOARD_DROP_POS,
                         card_index=card.index,
-                        score=5.0,
+                        score=6.0,
                         card_name=name,
-                        reason=f"Play {name}",
+                        reason=f"Play glowing card {name} (unidentified; trusting green playable glow)",
                     )
                 )
 

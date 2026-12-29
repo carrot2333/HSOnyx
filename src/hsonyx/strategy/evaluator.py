@@ -176,8 +176,9 @@ class BoardEvaluator:
 
         # Protect our high-value aura minions from unnecessary suicide trades
         attacker_value = attacker.attack * 1.4 + attacker.health * 0.9
-        if attacker.card_info:
-            eff = attacker.card_info.effect
+        attacker_info = state.minion_info(attacker)
+        if attacker_info:
+            eff = attacker_info.effect
             if eff.hero_damage_aura > 0:
                 attacker_value += 4.5
             elif eff.zero_cost_hero_power or eff.spell_damage > 0:
@@ -259,8 +260,9 @@ class BoardEvaluator:
             if m.can_attack:
                 score += 6.5
             # Huge value protecting key aura minions above common 1-3 dmg removal
-            if m.card_info:
-                eff = m.card_info.effect
+            minion_info = state.minion_info(m)
+            if minion_info:
+                eff = minion_info.effect
                 if eff.hero_damage_aura > 0:
                     score += 5.5
                 elif eff.zero_cost_hero_power:

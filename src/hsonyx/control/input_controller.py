@@ -46,7 +46,11 @@ class InputController:
             return
         pag = self._pag()
         pag.moveTo(ax, ay, duration=self.cfg.move_duration_sec)
-        pag.click(ax, ay, button=button)
+        time.sleep(0.20)  # let the hovered UI element register before pressing
+        pag.mouseDown(ax, ay, button=button)
+        time.sleep(0.20)
+        pag.mouseUp(ax, ay, button=button)
+        logger.debug("click(%s) -> (%d,%d)", norm_pos, ax, ay)
 
     def drag(
         self,
@@ -59,12 +63,28 @@ class InputController:
         if self.cfg.dry_run:
             logger.info("[DRY-RUN] drag(%s -> %s | %d,%d -> %d,%d)", start_norm, end_norm, sx, sy, ex, ey)
             return
+        # Card pickup in the Unity client needs a real press-and-hold
+        # AND a slow drag: fast flings (0.25s across the screen) were
+        # observed to never lift the card (coin/Flay drags left the card
+        # in hand, repeatedly), while a controlled drag (hover pause,
+        # press-and-hold, slow first third then faster to target) lifts
+        # it reliably (verified live: "you must specify a target"
+        # appeared on pickup).
         pag = self._pag()
+        logger.info("drag (%d,%d) -> (%d,%d)", sx, sy, ex, ey)
         pag.moveTo(sx, sy, duration=self.cfg.move_duration_sec)
+        time.sleep(0.15)
         pag.mouseDown(sx, sy, button="left")
-        time.sleep(0.06)
-        pag.moveTo(ex, ey, duration=self.cfg.drag_duration_sec)
-        time.sleep(0.06)
+        time.sleep(0.30)
+        # Slow first third (card attaches to cursor), then faster to the
+        # target — total move ~0.6s instead of two slow 0.5s segments
+        # with a midpoint pause that felt like 5-6s hand-to-board drags.
+        move_total = max(0.45, self.cfg.drag_duration_sec)
+        near_x = sx + int((ex - sx) * 0.3)
+        near_y = sy + int((ey - sy) * 0.3)
+        pag.moveTo(near_x, near_y, duration=move_total * 0.5)
+        pag.moveTo(ex, ey, duration=move_total * 0.5)
+        time.sleep(0.12)
         pag.mouseUp(ex, ey, button="left")
 
     def activate_location(
@@ -119,8 +139,11 @@ class InputController:
             return
 
         if action.action_type == ActionType.MULLIGAN_REPLACE:
-            positions = HearthstoneLayout.mulligan_positions(4)
-            # Note: callers pass actual option coordinates if desired; click each flagged card
+            # 3 cards going first vs 4 going second have different layouts;
+            # always using the 4-card positions clicked into the gaps
+            # between cards ("won't select cards"). Infer from indices.
+            count = 4 if any(i >= 3 for i in action.replace_indices) else 3
+            positions = HearthstoneLayout.mulligan_positions(count)
             for idx in action.replace_indices:
                 if 0 <= idx < len(positions):
                     self.click(positions[idx], bounds)
@@ -139,6 +162,14 @@ class InputController:
         if action.action_type == ActionType.ACTIVATE_LOCATION:
             if action.source_pos is not None and action.target_pos is not None:
                 self.activate_location(action.source_pos, action.target_pos, bounds)
+                self.park_cursor(bounds)
+            time.sleep(self.cfg.action_delay_sec)
+            return
+
+        if action.action_type == ActionType.TRADE_CARD:
+            # Tradeable card: drag it onto your deck pile to swap it.
+            if action.source_pos is not None and action.target_pos is not None:
+                self.drag(action.source_pos, action.target_pos, bounds)
                 self.park_cursor(bounds)
             time.sleep(self.cfg.action_delay_sec)
             return

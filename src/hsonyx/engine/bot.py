@@ -9,9 +9,14 @@ from pathlib import Path
 
 from hsonyx.config import HSOnyxConfig
 from hsonyx.control.input_controller import InputController
-from hsonyx.control.window import focus_hearthstone_window
+from hsonyx.control.window import (
+    find_hearthstone_window,
+    focus_hearthstone_window,
+    hearthstone_window_on_screen,
+    macos_permission_hints,
+)
 from hsonyx.deck import CardDatabase
-from hsonyx.models import Action, ActionType, GamePhase, GameState
+from hsonyx.models import Action, ActionType, CardType, GamePhase, GameState
 from hsonyx.ocr.engine import OCREngine, create_ocr_engine
 from hsonyx.strategy.shadow_priest import ShadowPriestAI
 from hsonyx.vision.capture import ScreenCapturer
@@ -50,6 +55,7 @@ class HSOnyxBot:
 
         self.games_completed = 0
         self.prev_state: GameState | None = None
+        self._last_player_minion_count: int | None = None
         self._turn_start_time: float = 0.0
         self._last_action_sig: str = ""
         self._repeated_action_count: int = 0
@@ -61,15 +67,34 @@ class HSOnyxBot:
 
     def _update_match_tracking(self, state: GameState, action: Action) -> None:
         """Track within-match counters (deaths, Shadow spells, hero damage, repeat effects)."""
-        if self.prev_state and self.prev_state.phase == GamePhase.PLAYER_TURN and state.phase == GamePhase.PLAYER_TURN:
-            prev_m = len(self.prev_state.friendly_minions)
+        if action.action_type == ActionType.MULLIGAN_REPLACE:
+            # Remember our own toggles so a retry step clicks only the
+            # symmetric difference instead of deselecting again.
+            state.mulligan_toggled ^= set(action.replace_indices)
+        # Friendly deaths: compare against the last PLAYER_TURN board
+        # count, persisting across the opponent turn. (The old
+        # player→player-only comparison missed every death inflicted
+        # during the opponent's turn — i.e. most of them — so Raise
+        # Dead's "≥2 deaths" condition could effectively never trigger.)
+        if state.phase in (GamePhase.MULLIGAN, GamePhase.GAME_OVER):
+            self._last_player_minion_count = None
+        elif state.phase == GamePhase.PLAYER_TURN:
             curr_m = len(state.friendly_minions)
-            if curr_m < prev_m:
-                state.friendly_minions_died_count += prev_m - curr_m
+            if self._last_player_minion_count is not None and curr_m < self._last_player_minion_count:
+                state.friendly_minions_died_count += self._last_player_minion_count - curr_m
+            self._last_player_minion_count = curr_m
 
         if action.action_type == ActionType.PLAY_CARD and action.card_index is not None:
             played = next((c for c in state.hand if c.index == action.card_index), None)
             if played:
+                # Remember minions we play: board OCR reads only attack/
+                # health, so this is how later steps know an Ethereal
+                # Oracle (spell damage), Voidtouched Attendant (aura) or
+                # Papercraft Angel is actually on the board.
+                if played.card_info is not None and played.card_info.card_type == CardType.MINION:
+                    state.tracked_friendly_minions.append(played.card_info)
+                if played.card_info is not None and played.card_info.card_type == CardType.WEAPON:
+                    state.tracked_weapon_name = played.card_info.name_en
                 eff = played.effective_effect
                 if eff.damage_enemy_hero > 0 or eff.damage_both_heroes > 0:
                     state.hero_damage_dealt_this_turn += eff.damage_enemy_hero + eff.damage_both_heroes
@@ -95,6 +120,21 @@ class HSOnyxBot:
 
     def step(self) -> tuple[GameState, Action]:
         """Execute a single perceive -> plan -> act cycle."""
+        # On macOS the game may live on another Space (fullscreen): if the
+        # user switched away, captures would read the wrong app forever.
+        # Bring the game back to the current Space before reading.
+        if not self.cfg.control.dry_run and hearthstone_window_on_screen(
+            self.cfg.control.window_title
+        ) is False:
+            # Space-switch animation takes ~1s; clicks/captures during it
+            # land on the transition (white frames, dropped clicks), which
+            # made deck-select Play clicks silently miss. Wait and verify.
+            for _ in range(3):
+                logger.warning("Hearthstone is not on the current Space/screen; refocusing it.")
+                focus_hearthstone_window(self.cfg.control.window_title)
+                time.sleep(0.9)
+                if hearthstone_window_on_screen(self.cfg.control.window_title) is not False:
+                    break
         frame, bounds = self.capturer.grab()
 
         def _hover_capture(norm_pos: tuple[float, float]):
@@ -108,6 +148,43 @@ class HSOnyxBot:
             frame,
             hover_capture_fn=hover_fn,
             previous_state=self.prev_state,
+        )
+        # First mulligan sighting may be mid deal-animation (cards flying
+        # in, OCR garbled — once misread as a different card entirely).
+        # Let it settle and re-read a clean frame before clicking.
+        if (
+            state.phase == GamePhase.MULLIGAN
+            and (self.prev_state is None or self.prev_state.phase != GamePhase.MULLIGAN)
+            and any(c.effective_cost >= 99 for c in state.mulligan_options)
+        ):
+            # Only re-read when the first read looks garbled (a card with
+            # unknown cost): a clean first read clicks immediately.
+            logger.info("Mulligan just appeared; waiting for deal animation to settle, then re-reading.")
+            time.sleep(1.2)
+            frame, bounds = self.capturer.grab()
+            settled = self.state_reader.read_state(
+                frame,
+                hover_capture_fn=hover_fn,
+                previous_state=self.prev_state,
+            )
+            if settled.phase == GamePhase.MULLIGAN:
+                state = settled
+            else:
+                # NEVER discard a valid mulligan read for a worse second
+                # read (transition frame / user switched Space mid-read):
+                # that looped forever — settle → UNKNOWN → settle → …
+                # without ever clicking, until the mulligan timer expired.
+                logger.warning(
+                    "Settle re-read returned %s; keeping the first mulligan read.", settled.phase.value
+                )
+        logger.info(
+            "Detected phase: %s (window '%s' %dx%d @%d,%d)",
+            state.phase.value,
+            bounds.title,
+            bounds.width,
+            bounds.height,
+            bounds.left,
+            bounds.top,
         )
 
         # Track game transitions & enforce auto-requeue / max_games
@@ -164,14 +241,45 @@ class HSOnyxBot:
                         reason="Safety timeout / repeated action guard",
                     )
 
+        # Pre-action guard: a read can take 10-20s under load, during
+        # which the user may switch to another Space/app. Executing the
+        # now-stale action would click the wrong app (this is how mulligan
+        # clicks were lost while the user was in chat). If the game is no
+        # longer on screen, refocus first. On STATIC screens (mulligan /
+        # deck select / game over — layouts that don't change while we
+        # read) the action is still valid after refocusing, so keep it;
+        # on dynamic screens (in-turn plays) discard and re-read fresh.
+        if not self.cfg.control.dry_run and action.action_type != ActionType.WAIT and hearthstone_window_on_screen(
+            self.cfg.control.window_title
+        ) is False:
+            logger.warning(
+                "Hearthstone left the current Space during the read; refocusing before [%s].",
+                action.action_type.value,
+            )
+            focus_hearthstone_window(self.cfg.control.window_title)
+            time.sleep(0.9)
+            if hearthstone_window_on_screen(self.cfg.control.window_title) is not False:
+                # Back on the game screen: the read is at most seconds old
+                # and during our own turn the board/hand cannot change
+                # without us acting, so executing after refocus is safe
+                # (and avoids the discard→re-read→discard freeze when the
+                # user watches the terminal/log between reads).
+                logger.info("Refocused; executing action [%s].", action.action_type.value)
+            else:
+                action = Action(action_type=ActionType.WAIT, reason="Discarded stale action after Space switch")
+
         # Use exact detected mulligan coordinates when replacing cards
         if action.action_type == ActionType.MULLIGAN_REPLACE and state.mulligan_options:
             for idx in action.replace_indices:
                 opt = next((c for c in state.mulligan_options if c.index == idx), None)
                 if opt is not None:
+                    logger.info("Mulligan: clicking card #%d (%s) to replace", idx, opt.display_name)
                     self.controller.click(opt.screen_pos, bounds)
-                    time.sleep(0.18)
+                    time.sleep(0.12)
             if action.target_pos is not None:
+                # Let the last selection register before Confirm closes
+                # the screen — confirming in the same instant could drop it.
+                time.sleep(0.25)
                 self.controller.click(action.target_pos, bounds)
         else:
             self.controller.execute(action, bounds)
@@ -185,8 +293,20 @@ class HSOnyxBot:
         logger.info("Starting HSOnyx Shadow Priest Assistant (Deck Slot #%d)...", self.cfg.deck.slot_index)
         logger.info("IMPORTANT: Make sure Shadow Priest is in the FIRST deck slot (#1, top-left)!")
         if not self.cfg.control.dry_run:
+            for hint in macos_permission_hints():
+                logger.warning(hint)
             focus_hearthstone_window(self.cfg.control.window_title)
-            time.sleep(0.4)
+            # macOS Space switching / window-server updates can lag behind
+            # `activate`; wait briefly until the game window is actually
+            # findable instead of grabbing the previous Space. Kept short:
+            # if the window isn't findable within ~2s, waiting longer only
+            # delays the start without changing the fallback outcome.
+            deadline = time.monotonic() + 2.0
+            while time.monotonic() < deadline:
+                if find_hearthstone_window(self.cfg.control.window_title) is not None:
+                    break
+                time.sleep(0.1)
+            time.sleep(0.05)
 
         try:
             while not self._stop_requested:

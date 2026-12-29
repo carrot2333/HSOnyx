@@ -177,7 +177,7 @@ def build_shadow_priest_db() -> dict[int, CardInfo]:
             attack=3,
             health=3,
             text_en="Costs (1) less for each damage dealt to your opponent this turn.",
-            aliases=("frenzied felwing", "felwing", "狂亂魔翼", "狂暴邪翼蝠", "邪翼蝠"),
+            aliases=("frenzied felwing", "felwing", "狂亂魔翼", "發狂的魔翼", "狂怒的魔翼", "狂暴邪翼蝠", "邪翼蝠"),
             effect=CardEffect(
                 discount_per_enemy_hero_damage=True,
                 raw_text="Costs (1) less for each damage dealt to your opponent this turn.",
@@ -190,7 +190,9 @@ def build_shadow_priest_db() -> dict[int, CardInfo]:
             name_en="Shadowcloth Needle",
             name_zh_tw="影布針",
             name_zh_cn="暗影布缝针",
-            cost=2,
+            # Live client gem shows (1) (verified from hover preview
+            # 2026-12-29); stale DB cost 2 made the AI skip it on turn 1.
+            cost=1,
             card_type=CardType.WEAPON,
             attack=0,
             durability=3,
@@ -231,7 +233,7 @@ def build_shadow_priest_db() -> dict[int, CardInfo]:
             card_type=CardType.SPELL,
             spell_school=SpellSchool.SHADOW,
             text_en="Deal 2 damage to a minion. If it dies, deal 3 damage to the enemy hero.",
-            aliases=("mind sear", "心靈灼燒", "精神灼烧", "灼燒"),
+            aliases=("mind sear", "心靈灼燒", "心靈熾印", "心靈烙印", "心灵烙印", "精神灼烧", "灼燒"),
             effect=CardEffect(
                 damage_minion=2,
                 bonus_hero_damage_if_target_dies=3,
@@ -269,7 +271,7 @@ def build_shadow_priest_db() -> dict[int, CardInfo]:
             attack=3,
             health=1,
             text_en="Battlecry: Deal 3 damage to each hero.",
-            aliases=("shadowbomber", "暗影轟炸者", "暗影投弹手", "投彈手"),
+            aliases=("shadowbomber", "暗影轟炸者", "暗影炸彈手", "暗影炸弹手", "暗影投弹手", "投彈手"),
             effect=CardEffect(
                 damage_both_heroes=3,
                 raw_text="Battlecry: Deal 3 damage to each hero.",
@@ -322,7 +324,7 @@ def build_shadow_priest_db() -> dict[int, CardInfo]:
             attack=2,
             health=3,
             text_en="Spell Damage +1. Spellburst: Draw 2 spells.",
-            aliases=("ethereal oracle", "oracle", "虛靈神諭者", "虚灵神谕者", "神諭者"),
+            aliases=("ethereal oracle", "oracle", "虛靈神諭者", "虚灵神谕者", "以太先知", "神諭者"),
             effect=CardEffect(
                 spell_damage=1,
                 spellburst_draw_spells=2,
@@ -343,8 +345,12 @@ def build_shadow_priest_db() -> dict[int, CardInfo]:
             aliases=(
                 "elder word: foresight",
                 "foresight",
+                "長老真言：預見",
+                "長老真言：预见",
                 "古神真言：預視",
                 "上古真言：预视",
+                "預見",
+                "预见",
                 "預視",
                 "预视",
             ),
@@ -369,6 +375,7 @@ def build_shadow_priest_db() -> dict[int, CardInfo]:
             aliases=(
                 "elder word: flay",
                 "flay",
+                "長老真言：鞭撻",
                 "古神真言：鞭撻",
                 "上古真言：剥皮",
                 "鞭撻",
@@ -392,7 +399,7 @@ def build_shadow_priest_db() -> dict[int, CardInfo]:
             attack=3,
             health=2,
             text_en="Battlecry: If you've cast 2 Shadow spells while holding this, choose a C'Thun ability to trigger.",
-            aliases=("dark deacon", "deacon", "黑暗執事", "黑暗执事"),
+            aliases=("dark deacon", "deacon", "黑暗執事", "黑暗辅祭", "黑暗輔祭", "黑暗执事"),
             effect=CardEffect(
                 raw_text="Battlecry: If you've cast 2 Shadow spells while holding this, choose a C'Thun ability to trigger.",
             ),

@@ -98,11 +98,11 @@ class OCREngine(ABC):
         avg_conf = sum(r.confidence for r in results) / len(results)
         return joined, avg_conf
 
-    def read_number(self, image: np.ndarray) -> int | None:
+    def read_number(self, image: np.ndarray, retry_invert: bool = True) -> int | None:
         pre = preprocess_for_ocr(image, upscale=3.0)
         text, _ = self.read_joined(pre)
         val = extract_first_int(text)
-        if val is None:
+        if val is None and retry_invert:
             text_inv, _ = self.read_joined(preprocess_for_ocr(image, upscale=3.0, invert=True))
             val = extract_first_int(text_inv)
         return val

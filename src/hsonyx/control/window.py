@@ -59,18 +59,31 @@ def _find_window_macos(title_keyword: str) -> WindowBounds | None:
     try:
         import Quartz
 
-        options = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
-        window_list = Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID)
         low_kw = title_keyword.lower()
-        for win in window_list:
-            owner = str(win.get("kCGWindowOwnerName", "") or "")
-            name = str(win.get("kCGWindowName", "") or "")
-            if low_kw in owner.lower() or low_kw in name.lower():
-                bounds = win.get("kCGWindowBounds", {})
+        # Prefer windows on the current Space; fall back to all windows so a
+        # fullscreen Hearthstone living on another Space is still found
+        # (OnScreenOnly hides other-Space windows entirely).
+        option_sets = (
+            Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements,
+            Quartz.kCGWindowListOptionAll,
+        )
+        for options in option_sets:
+            window_list = Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID) or []
+            best: WindowBounds | None = None
+            best_area = 0
+            for win in window_list:
+                owner = str(win.get("kCGWindowOwnerName", "") or "")
+                name = str(win.get("kCGWindowName", "") or "")
+                if low_kw not in owner.lower() and low_kw not in name.lower():
+                    continue
+                if int(win.get("kCGWindowLayer", 0) or 0) != 0:
+                    continue
+                bounds = win.get("kCGWindowBounds", {}) or {}
                 w = int(bounds.get("Width", 0))
                 h = int(bounds.get("Height", 0))
-                if w >= 640 and h >= 400:
-                    return WindowBounds(
+                if w >= 640 and h >= 400 and w * h > best_area:
+                    best_area = w * h
+                    best = WindowBounds(
                         left=int(bounds.get("X", 0)),
                         top=int(bounds.get("Y", 0)),
                         width=w,
@@ -78,8 +91,56 @@ def _find_window_macos(title_keyword: str) -> WindowBounds | None:
                         title=name or owner,
                         scale_factor=1.0,
                     )
+            if best is not None:
+                return best
     except Exception as exc:  # pragma: no cover
         logger.debug("Quartz window lookup unavailable on macOS: %s", exc)
+    return None
+
+
+def hearthstone_window_on_screen(title_keyword: str = "Hearthstone") -> bool | None:
+    """True if a main Hearthstone window is on the CURRENT Space/screen
+    (so a screen capture right now actually shows the game).
+
+    On macOS fullscreen apps live on separate Spaces: when the user
+    switches to another app/Space mid-game, window bounds still resolve
+    (via the all-windows fallback) but captures grab the wrong Space's
+    pixels — the bot then reads the chat/browser UI as UNKNOWN forever.
+    Returns None when unknown (unsupported platform/Quartz unavailable);
+    callers should treat None as visible and not refocus.
+    """
+    low_kw = title_keyword.lower()
+    if sys.platform == "darwin":
+        try:
+            import Quartz
+
+            options = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
+            window_list = Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID) or []
+            for win in window_list:
+                owner = str(win.get("kCGWindowOwnerName", "") or "")
+                name = str(win.get("kCGWindowName", "") or "")
+                if low_kw not in owner.lower() and low_kw not in name.lower():
+                    continue
+                if int(win.get("kCGWindowLayer", 0) or 0) != 0:
+                    continue
+                bounds = win.get("kCGWindowBounds", {}) or {}
+                if int(bounds.get("Width", 0)) >= 640 and int(bounds.get("Height", 0)) >= 400:
+                    return True
+            return False
+        except Exception as exc:  # pragma: no cover
+            logger.debug("On-screen window check unavailable: %s", exc)
+            return None
+    if sys.platform == "win32":
+        try:
+            import pygetwindow as gw
+
+            return any(
+                low_kw in (w.title or "").lower() and not w.isMinimized
+                and w.width >= 640 and w.height >= 400
+                for w in gw.getAllWindows()
+            )
+        except Exception:  # pragma: no cover
+            return None
     return None
 
 
@@ -106,9 +167,37 @@ def _find_window_windows(title_keyword: str) -> WindowBounds | None:
     return None
 
 
+def _activate_macos_app(title_keyword: str) -> bool:
+    """Fast path: activate via AppKit (no osascript subprocess spawn)."""
+    try:
+        import Quartz
+        from AppKit import NSRunningApplication
+
+        low_kw = title_keyword.lower()
+        options = Quartz.kCGWindowListOptionAll
+        window_list = Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID) or []
+        for win in window_list:
+            owner = str(win.get("kCGWindowOwnerName", "") or "")
+            name = str(win.get("kCGWindowName", "") or "")
+            if low_kw not in owner.lower() and low_kw not in name.lower():
+                continue
+            pid = int(win.get("kCGWindowOwnerPID", 0) or 0)
+            if pid <= 0:
+                continue
+            app = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
+            if app is not None:
+                return bool(app.activateWithOptions_(0))
+        return False
+    except Exception as exc:  # pragma: no cover
+        logger.debug("AppKit activate unavailable: %s", exc)
+        return False
+
+
 def focus_hearthstone_window(title_keyword: str = "Hearthstone") -> bool:
     """Bring the Hearthstone window to the foreground if supported."""
     if sys.platform == "darwin":
+        if _activate_macos_app(title_keyword):
+            return True
         try:
             import subprocess
 
@@ -134,3 +223,45 @@ def focus_hearthstone_window(title_keyword: str = "Hearthstone") -> bool:
         except Exception:  # pragma: no cover
             return False
     return False
+
+
+def macos_permission_hints() -> list[str]:
+    """Return human-readable macOS permission warnings for the hosting app.
+
+    Accessibility (synthetic mouse/keyboard) and Screen Recording are granted
+    per hosting app (Terminal / IDE), not per Python binary. Without
+    Accessibility, PyAutoGUI events are silently dropped by macOS.
+    """
+    if sys.platform != "darwin":
+        return []
+    hints: list[str] = []
+    try:
+        import ctypes
+
+        app_services = ctypes.CDLL(
+            "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices"
+        )
+        app_services.AXIsProcessTrusted.restype = ctypes.c_bool
+        if not app_services.AXIsProcessTrusted():
+            hints.append(
+                "macOS Accessibility is NOT trusted for the app hosting this process "
+                "(Terminal / IDE terminal). Enable it under System Settings > Privacy & "
+                "Security > Accessibility for that hosting app and/or this Python binary "
+                f"({sys.executable}), then fully quit (Cmd+Q) and reopen the hosting app — "
+                "without it, mouse clicks are silently ignored by macOS."
+            )
+    except Exception as exc:  # pragma: no cover
+        logger.debug("Accessibility trust check unavailable: %s", exc)
+    try:
+        import Quartz
+
+        preflight = getattr(Quartz, "CGPreflightScreenCaptureAccess", None)
+        if preflight is not None and not preflight():
+            hints.append(
+                "macOS Screen Recording is NOT granted to the app hosting this process "
+                "(Terminal / IDE terminal). Enable it under System Settings > Privacy & "
+                "Security > Screen Recording for that app, then restart the app."
+            )
+    except Exception as exc:  # pragma: no cover
+        logger.debug("Screen Recording preflight check unavailable: %s", exc)
+    return hints

@@ -68,7 +68,7 @@ AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 | 2x | 1 | Minion | Shadowbomber | 1-cost face damage and cost-reduction / draw trigger |
 | 2x | 2 | Spell (Shadow) | Mind Blast | Efficient lethal direct damage |
 | 2x | 2 | Minion | Papercraft Angel | Enables the 0-cost Hero Power and should be played first |
-| 2x | 2 | Weapon | Shadowcloth Needle | Equip before Shadow spells to deal 1 damage everywhere |
+| 2x | 1 | Weapon | Shadowcloth Needle | Equip before Shadow spells to deal 1 damage everywhere |
 | 1x | 2 | Minion | Twilight Deceptor | After the hero takes damage this turn, play it to draw a Shadow spell |
 | 2x | 2 | Minion | Voidtouched Attendant | Play first to amplify all later damage dealt to heroes |
 | 1x | 3 | Location | Cathedral of Atonement | **Automatically drags onto the best friendly minion** for +2/+1 and card draw |
@@ -128,7 +128,7 @@ Set Hearthstone to **16:9 windowed mode** (for example `1280×720` or `1920×108
 
 5. **Dry-run mode (does not move the mouse)**:
    ```bash
-   hsonyx run --dry-run -v
+   hsonyx -v run --dry-run
    ```
 
 6. **Run automatically**:
@@ -228,7 +228,7 @@ AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 | 2x | 1 | 随从 | Shadowbomber | 暗影轰炸者 | 1 费抢血，并配合减费 / 抽牌触发条件 |
 | 2x | 2 | 法术（暗影） | Mind Blast | 心灵震爆 | 高效率斩杀直伤 |
 | 2x | 2 | 随从 | Papercraft Angel | 纸艺天使 | 英雄技能降为 0 费，应优先施放 |
-| 2x | 2 | 武器 | Shadowcloth Needle | 影布针 | 优先在暗影法术前装备，触发全场打 1 |
+| 2x | 1 | 武器 | Shadowcloth Needle | 影布针 | 优先在暗影法术前装备，触发全场打 1 |
 | 1x | 2 | 随从 | Twilight Deceptor | 暮光欺诈者 | 英雄本回合受伤后打出，抽取暗影法术 |
 | 2x | 2 | 随从 | Voidtouched Attendant | 虚触侍从 | 优先打出，以放大后续所有对英雄造成的伤害 |
 | 1x | 3 | 地点 | Cathedral of Atonement | 赎罪大教堂 | **自动拖曳到最佳己方随从**，获得 +2/+1 并抽牌 |
@@ -288,7 +288,7 @@ scripts\setup_windows.bat
 
 5. **试运行模式（Dry Run，不实际移动鼠标）**：
    ```bash
-   hsonyx run --dry-run -v
+   hsonyx -v run --dry-run
    ```
 
 6. **正式自动执行**：
@@ -388,7 +388,7 @@ AAEBAa0GBNfOA6P3A7v3A4aDBQ2hBLq2A/TxA633A92kBYWOBsShBsSoBtXBBuTqBuH6B+T6B/yJCAAA
 | 2x | 1 | Minion | Shadowbomber | 暗影轟炸者 | 1 費搶血與配合減費 / 抽牌觸發條件 |
 | 2x | 2 | Spell (Shadow) | Mind Blast | 心靈震爆 | 高效率斬殺直傷 |
 | 2x | 2 | Minion | Papercraft Angel | 紙藝天使 | 英雄技能 0 費，優先於技能施放 |
-| 2x | 2 | Weapon | Shadowcloth Needle | 影布針 | 優先於暗影法術裝備，觸發全場打 1 |
+| 2x | 1 | Weapon | Shadowcloth Needle | 影布針 | 優先於暗影法術裝備，觸發全場打 1 |
 | 1x | 2 | Minion | Twilight Deceptor | 暮光欺詐者 | 英雄本回合受傷後打出，抽暗影法術 |
 | 2x | 2 | Minion | Voidtouched Attendant | 虛觸侍從 | 優先打出以放大後續所有對英雄傷害 |
 | 1x | 3 | Location | Cathedral of Atonement | 贖罪大教堂 | **自動拖曳至最佳己方隨從** +2/+1 並抽牌 |
@@ -448,7 +448,7 @@ scripts\setup_windows.bat
 
 5. **試跑模式（Dry Run，不實際移動滑鼠）**：
    ```bash
-   hsonyx run --dry-run -v
+   hsonyx -v run --dry-run
    ```
 
 6. **正式自動執行**：
